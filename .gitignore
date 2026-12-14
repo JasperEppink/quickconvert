@@ -1,0 +1,19 @@
+# Rust
+core/target/
+
+# Xcode / Swift
+mac/**/build/
+mac/**/DerivedData/
+mac/**/.build/
+mac/**/xcuserdata/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+
+# Claude Code (local settings and worktrees)
+.claude/
+
+# Python
+__pycache__/

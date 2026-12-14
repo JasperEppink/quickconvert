@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: I dropped a HEIC photo on "Convert to JPG" and …
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: What kind of file?
+      description: For example "PDF of 40 pages, a scan" or "MOV from an iPhone, 2 minutes". Please don't attach private files.
+  - type: input
+    id: version
+    attributes:
+      label: QuickConvert version
+      description: Under the gear → About QuickConvert.
+      placeholder: "0.1.0 (35)"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots, or lines from Console.app (search for nl.quickconvert.app), help a lot.

@@ -1,0 +1,17 @@
+name: Idea
+description: Something QuickConvert could do (better).
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe what you're trying to get done, more than how it should look.
+      placeholder: I often need to send scans by email, and …
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you do it now?
+      description: Another app, a website, a workaround?

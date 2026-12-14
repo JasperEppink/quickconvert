@@ -1,0 +1,15 @@
+[package]
+name = "qc"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "qc"
+path = "src/main.rs"
+
+[dependencies]
+qc-engine = { path = "../engine" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ctrlc = { version = "3.5.4", features = ["termination"] }

@@ -1,0 +1,5 @@
+/* Dutch texts from Info.plist. */
+
+"NSHumanReadableCopyright" = "Omzetten, verkleinen, bijsnijden, samenvoegen en uitpakken. Vrije software (GPL-3.0).";
+"NSAppleEventsUsageDescription" = "QuickConvert leest welke bestanden je in Finder hebt geselecteerd als je op ⌥Space drukt.";
+"File" = "Bestand";

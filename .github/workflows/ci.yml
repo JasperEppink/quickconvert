@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine (Rust)
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: ffmpeg, for the audio and video tests
+        run: brew install ffmpeg
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Lints
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Text recognition helper, for the OCR tests
+        run: swiftc -O ../mac/Helpers/qc-ocr.swift -o "$RUNNER_TEMP/qc-ocr"
+      - name: Tests
+        run: cargo test
+        env:
+          QC_OCR: ${{ runner.temp }}/qc-ocr
+
+  app:
+    name: App (Swift)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: Translations
+        run: plutil -lint mac/Localization/*.lproj/*.strings
+      - name: Build the app
+        run: mac/build.sh

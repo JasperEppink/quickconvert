@@ -1,0 +1,18 @@
+/* Dutch names of the Finder services (Info.plist NSServices). The keys are the services' English names. */
+
+"Open in QuickConvert…" = "Open in QuickConvert…";
+"QuickConvert: Convert to JPG" = "QuickConvert: Converteer naar JPG";
+"QuickConvert: Shrink for Email" = "QuickConvert: Maak kleiner voor e-mail";
+"QuickConvert: Convert to PNG" = "QuickConvert: Converteer naar PNG";
+"QuickConvert: Convert to MP3" = "QuickConvert: Converteer naar MP3";
+"QuickConvert: Shrink (Speech)" = "QuickConvert: Maak kleiner (spraak)";
+"QuickConvert: Shrink PDF" = "QuickConvert: Maak PDF kleiner";
+"QuickConvert: Split into Parts…" = "QuickConvert: Knip in delen…";
+"QuickConvert: Pages to JPG" = "QuickConvert: Pagina's naar JPG";
+"QuickConvert: Shrink Video for Email" = "QuickConvert: Maak video kleiner voor e-mail";
+"QuickConvert: Convert to MP4" = "QuickConvert: Converteer naar MP4";
+"QuickConvert: Extract Audio" = "QuickConvert: Haal het geluid eruit";
+"QuickConvert: Extract" = "QuickConvert: Pak uit";
+"QuickConvert: Merge PDFs" = "QuickConvert: Voeg PDF's samen";
+"QuickConvert: Make Searchable" = "QuickConvert: Maak doorzoekbaar";
+"QuickConvert: Combine into One PDF" = "QuickConvert: Maak één PDF";
