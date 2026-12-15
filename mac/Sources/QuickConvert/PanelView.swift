@@ -196,8 +196,9 @@ private struct DropZone: View {
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.fill2))
                 .padding(.bottom, 4)
             Text("Drop files here").font(.system(size: 14, weight: .semibold))
-            Text("or onto the edge of your screen, or right-click in Finder")
+            Text("or onto the screen edge, or right-click in Finder")
                 .font(.system(size: 12))
+                .multilineTextAlignment(.center)
                 .foregroundStyle(Color.secondaryText)
             SmallButton(title: L("Choose files…")) {
                 let urls = FilePicker.pick(kind: nil)
