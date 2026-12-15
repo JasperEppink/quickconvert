@@ -73,7 +73,4 @@ Developer account (€99 a year), so QuickConvert can open without a security wa
 
 ## License
 
-Free software under the [GPL 3.0](LICENSE). QuickConvert is made with open-source software
-by others, such as [ffmpeg](https://ffmpeg.org) (its source is in the
-[ffmpeg-9.1](../../releases/tag/ffmpeg-9.1) release); the app lists them all under
-*About QuickConvert → Licenses*.
+Free and open source, under the [GPL 3.0](LICENSE).
