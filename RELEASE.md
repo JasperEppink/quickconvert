@@ -7,8 +7,8 @@ For maintainers: how a new version gets from this repository to people's Macs.
   `…/releases/latest/download/QuickConvert.dmg`.
 - The update feed is `appcast.xml` in this repository; the app reads it from
   `raw.githubusercontent.com`.
-- The ffmpeg source, which its license (LGPL) asks to offer, has a release of its own
-  (`ffmpeg-<version>`), once per ffmpeg version.
+- The source of ffmpeg and of the LGPL libraries it brings (lame and mpg123), which their
+  license asks to offer, has a release of its own (`ffmpeg-<version>`).
 
 ## Once per Mac
 
@@ -75,13 +75,20 @@ For maintainers: how a new version gets from this repository to people's Macs.
    must be there first. Then check that the previous version finds the update
    (gear → *Check for updates…*).
 
-**A new ffmpeg version** (after changing `mac/Support/build-ffmpeg.sh`) also gets a source
-release, before the app release that ships it:
+**When ffmpeg, lame or mpg123 changes version**, the source release has to match what's in the
+app. `Licenses.txt` in the built app shows the versions, and which parts are LGPL:
 
 ```bash
-gh release create ffmpeg-9.1 --latest=false --title "ffmpeg 9.1 source" \
-  --notes "The source of the ffmpeg inside QuickConvert, offered as its license (LGPL 2.1) asks. Built with mac/Support/build-ffmpeg.sh." \
-  mac/build/ffmpeg-9.1.tar.xz
+grep -E "^ffmpeg version|^lib.*LGPL" mac/build/QuickConvert.app/Contents/Resources/Licenses.txt
+```
+
+Get each source from its official site (`brew info --json=v2 lame mpg123` gives the address
+and the checksum), and make the source release before the app release that ships it:
+
+```bash
+gh release create ffmpeg-9.1 --latest=false --title "Source code of ffmpeg and its libraries" \
+  --notes "QuickConvert contains ffmpeg 9.1 with lame 4.1 and mpg123 1.34.1. Their license (LGPL) asks us to offer their source code." \
+  mac/build/ffmpeg-9.1.tar.xz lame-4.1.tar.gz mpg123-1.34.1.tar.bz2
 ```
 
 ## With a paid Apple developer account
