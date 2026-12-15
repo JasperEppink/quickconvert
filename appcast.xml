@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>QuickConvert</title>
+        <item>
+            <title>0.1.0</title>
+            <pubDate>Tue, 15 Dec 2026 17:51:40 +0100</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/JasperEppink/quickconvert/releases/latest/download/QuickConvert.dmg" length="24116633" type="application/octet-stream" sparkle:edSignature="eIdHxbmMPs9O+nvq+g56ievzvWc5VFyEd7yjKyiv+RJ+0YkkRyvrUvZ//jpeFlIIEUTo1sLzQFyPmZGoxU1MCg=="/>
+        </item>
+    </channel>
+</rss>
