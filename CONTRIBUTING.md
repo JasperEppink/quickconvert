@@ -9,7 +9,10 @@ and what happened, which macOS and which QuickConvert version (under the gear â†
 QuickConvert*), and what kind of file it was. Please don't attach private files; a file
 that shows the same problem is perfect.
 
-Found a security problem? Please don't open an issue: see [SECURITY.md](SECURITY.md).
+The one exception: if you find a way someone could abuse QuickConvert (say, an archive that
+writes files outside its folder), please report it privately under
+[Security â†’ Report a vulnerability](../../security/advisories/new), so it can be fixed before
+others know about it.
 
 ## Changing the code
 
@@ -93,5 +96,3 @@ screens in that language (see [mac/README.md](mac/README.md#texts-and-languages)
 
 QuickConvert is licensed under the [GPL 3.0 or later](LICENSE). By contributing, you agree
 that your contribution is licensed the same way.
-
-Please follow the [code of conduct](CODE_OF_CONDUCT.md) everywhere in this project.
