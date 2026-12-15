@@ -70,7 +70,3 @@ see [CONTRIBUTING.md](CONTRIBUTING.md).
 QuickConvert is free. If it's useful to you, you can
 [buy me a coffee on Ko-fi](https://ko-fi.com/jaspereppink). Donations go towards an Apple
 Developer account (€99 a year), so QuickConvert can open without a security warning.
-
-## License
-
-Free and open source, under the [GPL 3.0](LICENSE).
