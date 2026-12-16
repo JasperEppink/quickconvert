@@ -14,8 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/shrink.png" width="300" alt="Making a photo smaller">
-  <img src="docs/images/pages.png" width="300" alt="Splitting a PDF into parts">
+  <img src="docs/images/tour.webp" width="720" alt="Files dragged to the side of the screen: an iPhone photo becomes a JPG, a video of 153 MB becomes one of 22 MB for email, and a scan is split into three PDFs.">
 </p>
 
 ## What it does
@@ -47,12 +46,17 @@ gear and move it to the Trash.
 
 ## Use
 
-- **Menu bar:** click ⇄ and drop a file on the panel.
-- **Screen edge:** drag a file to the right edge of your screen and drop it on an action.
+- **Side of the screen:** drag a file to the right side of your screen and drop it on an action,
+  or on *More options…* to choose everything yourself.
+- **Menu bar:** click ⇄ and choose a file, or drop one on the panel.
 - **Finder:** right-click a file → **QuickConvert**. Turn this menu on once under the gear →
   *Turn on Finder menu…*.
 - **Shortcut:** turn on *Open with ⌥Space* under the gear, and ⌥Space opens the files you
   selected in Finder.
+
+<p align="center">
+  <img src="docs/images/how.webp" width="640" alt="Dragging a photo from Finder to the side of the screen and dropping it on Shrink for Email; dropping it on More options to crop it; and clicking the menu bar icon, choosing a PDF and splitting it into three parts">
+</p>
 
 ## Privacy
 

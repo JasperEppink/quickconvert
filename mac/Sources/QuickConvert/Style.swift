@@ -18,9 +18,13 @@ struct GlassBackground: ViewModifier {
 
     /// `QC_NO_GLASS=1` uses the pre-Tahoe material (for snapshots).
     private static let noGlass = ProcessInfo.processInfo.environment["QC_NO_GLASS"] != nil
+    /// `QC_SNAPSHOT_CLEAR=1` leaves the background out (see Snapshots).
+    private static let clear = ProcessInfo.processInfo.environment["QC_SNAPSHOT_CLEAR"] != nil
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *), !Self.noGlass {
+        if Self.clear {
+            content
+        } else if #available(macOS 26, *), !Self.noGlass {
             content.glassEffect(.regular, in: shape)
         } else {
             content.background(VisualEffect().clipShape(shape))
