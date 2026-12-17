@@ -201,6 +201,8 @@ private struct CropTool: View {
 
 private struct CropCanvas: View {
     let model: AppModel
+    /// Room around the picture, so the handles stay visible when all of it is selected.
+    private let margin: CGFloat = 10
 
     var body: some View {
         GeometryReader { geo in
@@ -228,24 +230,39 @@ private struct CropCanvas: View {
                     p.addRect(box)
                 }
                 .fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
-                .allowsHitTesting(false)
-                CropBox(model: model, box: box, frame: frame)
+                CropBox(box: box, sides: model.ratio == "Free")
             }
+            .contentShape(Rectangle())
+            .gesture(drag(in: frame))
         }
     }
 
     private func fitted(_ size: CGSize, in area: CGSize) -> CGRect {
-        let scale = min(area.width / max(size.width, 1), area.height / max(size.height, 1))
+        let scale = min((area.width - 2 * margin) / max(size.width, 1), (area.height - 2 * margin) / max(size.height, 1))
         let w = size.width * scale, h = size.height * scale
         return CGRect(x: (area.width - w) / 2, y: (area.height - h) / 2, width: w, height: h)
     }
+
+    /// One gesture for the whole canvas; where it starts decides what it does.
+    private func drag(in frame: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { v in
+                // Compare where it started: a drag that was broken off never gets to `onEnded`.
+                if model.cropDrag?.from != v.startLocation {
+                    model.cropDrag = CropDrag(mode: model.cropMode(at: v.startLocation, in: frame),
+                                              from: v.startLocation, start: model.crop)
+                }
+                if let d = model.cropDrag { model.dragCrop(d, to: v.location, in: frame) }
+            }
+            .onEnded { _ in model.cropDrag = nil }
+    }
 }
 
-/// The white frame with rule-of-thirds lines and corner handles.
+/// The white frame with rule-of-thirds lines, corner handles and, when the shape
+/// is free, a handle on each side. Only a drawing: `CropCanvas` handles the mouse.
 private struct CropBox: View {
-    let model: AppModel
     let box: CGRect
-    let frame: CGRect
+    let sides: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -253,12 +270,11 @@ private struct CropBox: View {
                 .strokeBorder(Color.white, lineWidth: 1.5)
                 .background(thirds)
                 .frame(width: box.width, height: box.height)
-                .contentShape(Rectangle())
                 .offset(x: box.minX, y: box.minY)
-                .gesture(move)
             ForEach(0..<4, id: \.self) { corner in
                 handle(corner)
             }
+            if sides { sideHandles }
         }
     }
 
@@ -273,19 +289,6 @@ private struct CropBox: View {
         .stroke(Color.white.opacity(0.45), lineWidth: 1)
     }
 
-    private var move: some Gesture {
-        DragGesture(minimumDistance: 1)
-            .onChanged { v in
-                let start = model.cropDragStart ?? model.crop
-                model.cropDragStart = start
-                var r = start
-                r.origin.x = min(1 - r.width, max(0, start.minX + v.translation.width / frame.width))
-                r.origin.y = min(1 - r.height, max(0, start.minY + v.translation.height / frame.height))
-                model.crop = r
-            }
-            .onEnded { _ in model.cropDragStart = nil }
-    }
-
     /// Corners: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right.
     private func handle(_ corner: Int) -> some View {
         let left = corner % 2 == 0, top = corner < 2
@@ -293,34 +296,25 @@ private struct CropBox: View {
         return CornerShape(left: left, top: top)
             .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .square))
             .frame(width: 14, height: 14)
-            .padding(8)
-            .contentShape(Rectangle())
             .position(x: x + (left ? 4 : -4), y: y + (top ? 4 : -4))
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { v in resize(corner: corner, by: v.translation) }
-                    .onEnded { _ in model.cropDragStart = nil }
-            )
     }
 
-    private func resize(corner: Int, by t: CGSize) {
-        let start = model.cropDragStart ?? model.crop
-        model.cropDragStart = start
-        let left = corner % 2 == 0, top = corner < 2
-        let minSize = 0.05
-        var x0 = start.minX, y0 = start.minY, x1 = start.maxX, y1 = start.maxY
-        let dx = t.width / frame.width, dy = t.height / frame.height
-        if left { x0 = min(x1 - minSize, max(0, x0 + dx)) } else { x1 = max(x0 + minSize, min(1, x1 + dx)) }
-        if top { y0 = min(y1 - minSize, max(0, y0 + dy)) } else { y1 = max(y0 + minSize, min(1, y1 + dy)) }
-        if let ratio = model.lockedRatio {
-            // Keep the chosen shape: follow the width, adjust the height from the fixed corner.
-            var w = x1 - x0, h = w / ratio
-            let room = top ? y1 : 1 - y0
-            if h > room { h = room; w = h * ratio }
-            if left { x0 = x1 - w } else { x1 = x0 + w }
-            if top { y0 = y1 - h } else { y1 = y0 + h }
+    /// A short bar in the middle of each side, left out where the corners leave no room.
+    private var sideHandles: some View {
+        Path { p in
+            let half: CGFloat = 8, out: CGFloat = 1.5
+            if box.width > 56 {
+                for y in [box.minY - out, box.maxY + out] {
+                    p.move(to: CGPoint(x: box.midX - half, y: y)); p.addLine(to: CGPoint(x: box.midX + half, y: y))
+                }
+            }
+            if box.height > 56 {
+                for x in [box.minX - out, box.maxX + out] {
+                    p.move(to: CGPoint(x: x, y: box.midY - half)); p.addLine(to: CGPoint(x: x, y: box.midY + half))
+                }
+            }
         }
-        model.crop = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .square))
     }
 }
 
