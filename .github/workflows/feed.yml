@@ -1,0 +1,84 @@
+# After a release v<version> is published: offers it to installed apps, by putting the feed
+# that release.yml made (and signed, for exactly this DMG) in appcast.xml on main.
+# When it failed: Run workflow, with the tag.
+name: Update feed
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release to offer as an update (v0.2.0)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: feed
+
+jobs:
+  feed:
+    name: Offer the update
+    # Not for the source releases (ffmpeg-…), and not for pre-releases.
+    if: startsWith(inputs.tag || github.event.release.tag_name, 'v') && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # appcast.xml on main
+      actions: read # the feed from the release run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+          persist-credentials: false
+      - name: The feed from the release run
+        run: |
+          # Only a run of release.yml for this tag and this commit: a pull request can make
+          # artifacts too, with any name.
+          RUN="$(gh api "repos/$GH_REPO/actions/workflows/release.yml/runs?event=push&status=success&branch=$TAG&head_sha=$(git rev-parse HEAD)" \
+            --jq '.workflow_runs[0].id // empty')"
+          if [ -z "$RUN" ]; then
+            echo "::error::No successful Release run for $TAG"
+            exit 1
+          fi
+          gh run download "$RUN" --name feed --dir "$RUNNER_TEMP/feed"
+      - name: Everyone gets this DMG
+        # The address in the feed always gives the latest release; just after publishing that
+        # can take a moment.
+        run: |
+          WANTED="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "QuickConvert.dmg") | .digest')"
+          if [ -z "$WANTED" ]; then
+            echo "::error::Release $TAG has no QuickConvert.dmg"
+            exit 1
+          fi
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsSL --proto '=https' -o "$RUNNER_TEMP/QuickConvert.dmg" \
+                "https://github.com/$GH_REPO/releases/latest/download/QuickConvert.dmg" &&
+                [ "sha256:$(sha256sum "$RUNNER_TEMP/QuickConvert.dmg" | cut -d' ' -f1)" = "$WANTED" ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::The download link doesn't give the DMG of $TAG. Is it set as the latest release?"
+          exit 1
+      - name: Update appcast.xml on main
+        run: |
+          gh api "repos/$GH_REPO/contents/appcast.xml?ref=main" > "$RUNNER_TEMP/live.json"
+          jq -r .content "$RUNNER_TEMP/live.json" | base64 --decode > "$RUNNER_TEMP/live.xml"
+          FEED="$RUNNER_TEMP/feed/appcast.xml"
+          if cmp -s "$FEED" "$RUNNER_TEMP/live.xml"; then
+            echo "appcast.xml offers $TAG already"
+            exit 0
+          fi
+          mac/Support/check-feed.py "$FEED" "$RUNNER_TEMP/QuickConvert.dmg" "${TAG#v}" "$RUNNER_TEMP/live.xml"
+          # Through the API: GitHub refuses it when main's appcast.xml changed in between.
+          SHA="$(jq -r .sha "$RUNNER_TEMP/live.json")"
+          jq -n --rawfile feed "$FEED" --arg sha "$SHA" --arg message "Update feed: ${TAG#v}" \
+            '{branch: "main", message: $message, sha: $sha, content: ($feed | @base64)}' > "$RUNNER_TEMP/commit.json"
+          gh api --method PUT "repos/$GH_REPO/contents/appcast.xml" --silent --input "$RUNNER_TEMP/commit.json"
+          echo "Installed apps now find $TAG." >> "$GITHUB_STEP_SUMMARY"
