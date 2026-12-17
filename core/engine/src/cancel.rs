@@ -23,6 +23,18 @@ pub(crate) fn untrack_file(path: &Path) {
     }
 }
 
+/// The unfinished output files and folders of the jobs running now.
+pub(crate) fn files() -> Vec<PathBuf> {
+    let files = FILES.lock().unwrap();
+    files.iter().flatten().cloned().collect()
+}
+
+/// The helper processes running now.
+pub(crate) fn children() -> Vec<u32> {
+    let children = CHILDREN.lock().unwrap();
+    children.iter().flatten().copied().collect()
+}
+
 pub(crate) fn track_child(pid: u32) {
     CHILDREN
         .lock()
@@ -52,7 +64,7 @@ pub fn abort() {
         for file in files {
             // Unpacking works in a hidden folder rather than a file.
             if file.is_dir() {
-                let _ = std::fs::remove_dir_all(file);
+                let _ = crate::archive_ops::remove_tree(&file);
             } else {
                 let _ = std::fs::remove_file(file);
             }

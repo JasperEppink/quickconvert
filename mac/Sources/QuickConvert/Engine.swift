@@ -42,21 +42,39 @@ enum EngineError: Error {
 /// Runs the bundled `qc` command-line engine. The app itself never touches file
 /// contents: it asks `qc`, which answers in JSON Lines.
 enum Engine {
-    /// `qc` sits next to the app's executable; `QC_PATH` overrides it during development.
+    /// `qc` sits next to the app's executable. Only a debug build listens to `QC_PATH`:
+    /// in the real app, another program could use it to run its own code with the access
+    /// to files that QuickConvert has.
     static let executable: URL? = {
+        #if DEBUG
         if let env = ProcessInfo.processInfo.environment["QC_PATH"] {
             return URL(fileURLWithPath: env)
         }
+        #endif
         if let bundled = Bundle.main.url(forAuxiliaryExecutable: "qc") {
             return bundled
         }
+        #if DEBUG
         // Running from mac/.build during development: use the engine from ../core.
         let dev = Bundle.main.executableURL?
             .deletingLastPathComponent()
             .appendingPathComponent("../../../../core/target/release/qc")
             .standardizedFileURL
         return dev.flatMap { FileManager.default.isExecutableFile(atPath: $0.path) ? $0 : nil }
+        #else
+        return nil
+        #endif
     }()
+
+    /// The app's environment for `qc`, plus `added`. Settings for `qc` that came from
+    /// outside (`QC_FFMPEG`, …: which programs to run) are left out, as with `QC_PATH`.
+    static func environment(adding added: [String: String] = [:]) -> [String: String] {
+        var environment = ProcessInfo.processInfo.environment
+        #if !DEBUG
+        environment = environment.filter { !$0.key.hasPrefix("QC_") }
+        #endif
+        return environment.merging(added) { $1 }
+    }
 
     static func probe(_ url: URL) async throws -> ProbeInfo {
         guard let qc = executable else { throw EngineError.missingEngine }
@@ -64,6 +82,7 @@ enum Engine {
             let process = Process()
             process.executableURL = qc
             process.arguments = ["probe", url.path]
+            process.environment = environment()
             let out = Pipe()
             process.standardOutput = out
             process.standardError = FileHandle.nullDevice
@@ -97,7 +116,7 @@ final class EngineJob {
     init(arguments: [String], environment: [String: String] = [:]) {
         process.arguments = arguments
         let language = ["QC_LANG": Bundle.main.preferredLocalizations.first ?? "en"]
-        process.environment = ProcessInfo.processInfo.environment.merging(language.merging(environment) { $1 }) { $1 }
+        process.environment = Engine.environment(adding: language.merging(environment) { $1 })
     }
 
     /// How `qc` ended when it didn't end normally (a crash or panic), for Diagnostics.

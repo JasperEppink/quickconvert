@@ -4,9 +4,9 @@
 //!
 //! Safe by default: bsdtar refuses `..` and absolute paths, and files from a
 //! downloaded archive keep the download's quarantine, so Gatekeeper still checks
-//! any app inside.
+//! any app inside. An archive that doesn't fit on the disk isn't unpacked.
 
-use crate::{Error, Options, Outcome, cancel, output};
+use crate::{Error, Options, Outcome, cancel, limits, output};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -42,18 +42,51 @@ fn bsdtar() -> Result<PathBuf, Error> {
         .ok_or(Error::MissingTool("bsdtar"))
 }
 
+/// Longest listing we read: well over a million files.
+const MAX_LISTING: u64 = 200 << 20;
+
 pub(crate) fn list(path: &Path) -> Result<Listing, Error> {
-    let out = Command::new(bsdtar()?)
+    let mut child = Command::new(bsdtar()?)
         // Fixed listing layout; names with other characters come out as \ooo escapes.
         .env("LC_ALL", "C")
         .args(["--passphrase", NO_PASSWORD, "-t", "-v", "-f"])
         .arg(path)
         .stdin(Stdio::null())
-        .output()?;
-    if !out.status.success() {
-        return Err(failure(&String::from_utf8_lossy(&out.stderr)));
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let errors = messages(child.stderr.take().expect("piped"));
+    let mut text = Vec::new();
+    let read = child
+        .stdout
+        .take()
+        .expect("piped")
+        .take(MAX_LISTING)
+        .read_to_end(&mut text);
+    let cut_off = text.len() as u64 == MAX_LISTING;
+    if cut_off || read.is_err() {
+        let _ = child.kill();
     }
-    Ok(parse_listing(&String::from_utf8_lossy(&out.stdout)))
+    let status = child.wait()?;
+    read?;
+    if cut_off {
+        return Err(Error::TooLarge("too many files in the archive".into()));
+    }
+    if !status.success() {
+        return Err(failure(&errors.join().unwrap_or_default()));
+    }
+    Ok(parse_listing(&String::from_utf8_lossy(&text)))
+}
+
+/// Collects bsdtar's messages on a thread of its own, so a full pipe never blocks it.
+/// Keeps the first part; an archive can cause a message for each of its files.
+fn messages(mut stderr: std::process::ChildStderr) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = (&mut stderr).take(1 << 20).read_to_end(&mut text);
+        let _ = std::io::copy(&mut stderr, &mut std::io::sink());
+        String::from_utf8_lossy(&text).into_owned()
+    })
 }
 
 /// Parses `ls -l`-style lines: mode, links, owner, group, size, 3 date fields, name.
@@ -91,7 +124,9 @@ pub(crate) fn parse_listing(text: &str) -> Listing {
                 .is_some_and(is_clutter);
         if !mode.starts_with('d') && !path.is_empty() && !path.ends_with('/') && !clutter {
             listing.files += 1;
-            listing.bytes += fields[4].parse::<u64>().unwrap_or(0);
+            // An archive can claim any size: never wrap around to a small total.
+            let size = fields[4].parse::<u64>().unwrap_or(0);
+            listing.bytes = listing.bytes.saturating_add(size).min(i64::MAX as u64);
         }
         let mut parts = path.split('/').filter(|p| !p.is_empty());
         if let Some(first) = parts.next().filter(|f| !is_clutter(f)) {
@@ -143,6 +178,9 @@ fn failure(stderr: &str) -> Error {
     if lower.contains("passphrase") || lower.contains("encrypt") {
         return Error::Locked;
     }
+    if lower.contains("no space left") {
+        return Error::NoSpace;
+    }
     let lines: Vec<&str> = stderr
         .lines()
         .map(|l| l.trim().trim_start_matches("bsdtar: ").trim())
@@ -185,7 +223,7 @@ impl Staging {
     fn new(path: PathBuf) -> Result<Staging, Error> {
         // Left over from a run that crashed: it is ours, and unfinished.
         if path.symlink_metadata().is_ok() {
-            std::fs::remove_dir_all(&path)?;
+            remove_tree(&path)?;
         }
         std::fs::create_dir(&path)?;
         cancel::track_file(&path);
@@ -196,7 +234,7 @@ impl Staging {
 impl Drop for Staging {
     fn drop(&mut self) {
         if !self.keep {
-            let _ = std::fs::remove_dir_all(&self.path);
+            let _ = remove_tree(&self.path);
         }
         cancel::untrack_file(&self.path);
     }
@@ -218,6 +256,7 @@ pub(crate) fn extract(
         }
         None => input.parent().unwrap_or(Path::new(".")).to_path_buf(),
     };
+    limits::room_for(&dest, listing.bytes)?;
     let name = base_name(input);
     let mut staging = Staging::new(dest.join(format!(".qc-partial-{name}")))?;
 
@@ -235,7 +274,7 @@ pub(crate) fn extract(
     if top.is_empty() {
         return Err(Error::Archive("the archive is empty".into()));
     }
-    quarantine_like(input, &staging.path);
+    quarantine_like(input, &staging.path)?;
 
     let result = if top.len() == 1 {
         // One thing inside: it comes out as itself, not wrapped in an extra folder.
@@ -276,12 +315,7 @@ fn run_bsdtar(
         .spawn()?;
     let pid = child.id();
     cancel::track_child(pid);
-    let mut stderr = child.stderr.take().expect("piped");
-    let errors = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = stderr.read_to_string(&mut s);
-        s
-    });
+    let errors = messages(child.stderr.take().expect("piped"));
 
     let mut pause = Duration::from_millis(150);
     let status = loop {
@@ -496,16 +530,15 @@ fn walk(path: &Path, f: &mut dyn FnMut(&Path, &std::fs::Metadata)) {
 
 /// Gives everything below `root` the quarantine mark of `source`, if it has one
 /// (as Archive Utility does), so an app from a downloaded zip is still checked.
+///
+/// An archive can bring files along that refuse the mark: read-only, locked, or with
+/// an access rule against it. Those are opened up first. A file that still can't be
+/// marked is an error: nothing from a download may come out looking like the user's own.
 #[cfg(target_os = "macos")]
-fn quarantine_like(source: &Path, root: &Path) {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-
+fn quarantine_like(source: &Path, root: &Path) -> Result<(), Error> {
     let name = c"com.apple.quarantine";
-    let Ok(src) = CString::new(source.as_os_str().as_bytes()) else {
-        return;
-    };
-    let mut value = vec![0u8; 1024];
+    let src = c_path(source)?;
+    let mut value = vec![0u8; 4096];
     // SAFETY: valid C strings and a buffer of the stated length.
     let n = unsafe {
         libc::getxattr(
@@ -517,29 +550,130 @@ fn quarantine_like(source: &Path, root: &Path) {
             0,
         )
     };
-    if n <= 0 {
-        return;
+    if n < 0 {
+        let e = std::io::Error::last_os_error();
+        return match e.raw_os_error() {
+            // Not a download, or a disk that doesn't know such marks.
+            Some(libc::ENOATTR | libc::ENOTSUP) => Ok(()),
+            _ => Err(e.into()),
+        };
     }
     value.truncate(n as usize);
-    walk(root, &mut |path, _| {
-        if let Ok(p) = CString::new(path.as_os_str().as_bytes()) {
-            // SAFETY: as above; XATTR_NOFOLLOW marks a link itself, never what it points to.
-            unsafe {
-                libc::setxattr(
-                    p.as_ptr(),
-                    name.as_ptr(),
-                    value.as_ptr().cast(),
-                    value.len(),
-                    0,
-                    libc::XATTR_NOFOLLOW,
-                );
-            }
+
+    let mark = |path: &Path| -> std::io::Result<()> {
+        let p = c_path(path)?;
+        // SAFETY: as above; XATTR_NOFOLLOW marks a link itself, never what it points to.
+        let done = unsafe {
+            libc::setxattr(
+                p.as_ptr(),
+                name.as_ptr(),
+                value.as_ptr().cast(),
+                value.len(),
+                0,
+                libc::XATTR_NOFOLLOW,
+            )
+        };
+        match std::io::Error::last_os_error() {
+            e if done != 0 && e.raw_os_error() != Some(libc::ENOTSUP) => Err(e),
+            _ => Ok(()),
         }
-    });
+    };
+    each_opened_up(root, &mut |path, meta| {
+        let kind = meta.file_type();
+        match mark(path) {
+            // Links, pipes and such can't be opened as an app; what a link points to is
+            // marked itself, or wasn't in the archive.
+            Err(e) if kind.is_file() || kind.is_dir() => Err(e),
+            _ => Ok(()),
+        }
+    })
+    .map_err(|e| Error::Archive(format!("could not mark it as downloaded: {e}")))
 }
 
 #[cfg(not(target_os = "macos"))]
-fn quarantine_like(_source: &Path, _root: &Path) {}
+fn quarantine_like(_source: &Path, _root: &Path) -> Result<(), Error> {
+    Ok(())
+}
+
+fn c_path(path: &Path) -> std::io::Result<std::ffi::CString> {
+    use std::os::unix::ffi::OsStrExt;
+    Ok(std::ffi::CString::new(path.as_os_str().as_bytes())?)
+}
+
+/// Calls `f` for `path` and everything below it (links not followed), each made
+/// changeable first. Files get their own permissions back afterwards; folders stay
+/// open to their owner, or they couldn't be moved or thrown away.
+fn each_opened_up(
+    path: &Path,
+    f: &mut dyn FnMut(&Path, &std::fs::Metadata) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let meta = path.symlink_metadata()?;
+    let (is_file, is_dir) = (meta.is_file(), meta.is_dir());
+    if !is_file && !is_dir {
+        return f(path, &meta);
+    }
+    unprotect(path, &meta)?;
+    let mode = meta.permissions().mode() & 0o7777;
+    let open = mode | if is_dir { 0o700 } else { 0o600 };
+    let set = |mode| std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    if open != mode {
+        set(open)?;
+    }
+    f(path, &meta)?;
+    if is_dir {
+        for entry in std::fs::read_dir(path)? {
+            each_opened_up(&entry?.path(), f)?;
+        }
+    } else if open != mode {
+        set(mode)?;
+    }
+    Ok(())
+}
+
+/// Takes off the "locked" flags and access rules (ACL) of a file or folder of ours.
+#[cfg(target_os = "macos")]
+fn unprotect(path: &Path, meta: &std::fs::Metadata) -> std::io::Result<()> {
+    use std::ffi::{c_char, c_int, c_void};
+    use std::os::darwin::fs::MetadataExt;
+    unsafe extern "C" {
+        fn acl_init(count: c_int) -> *mut c_void;
+        fn acl_set_file(path: *const c_char, kind: c_int, acl: *mut c_void) -> c_int;
+        fn acl_free(acl: *mut c_void) -> c_int;
+    }
+    const ACL_TYPE_EXTENDED: c_int = 0x100;
+
+    let p = c_path(path)?;
+    let check = |status: c_int| match std::io::Error::last_os_error() {
+        e if status != 0 && e.raw_os_error() != Some(libc::ENOTSUP) => Err(e),
+        _ => Ok(()),
+    };
+    // SAFETY: a valid C string; the (empty) list is freed once, after its last use.
+    unsafe {
+        let locked = libc::UF_IMMUTABLE | libc::UF_APPEND;
+        if meta.st_flags() & locked != 0 {
+            check(libc::chflags(p.as_ptr(), meta.st_flags() & !locked))?;
+        }
+        let none = acl_init(0);
+        let status = acl_set_file(p.as_ptr(), ACL_TYPE_EXTENDED, none);
+        let result = check(status);
+        acl_free(none);
+        result
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn unprotect(_path: &Path, _meta: &std::fs::Metadata) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// Removes an unpacked folder, also when the archive locked things in it.
+pub(crate) fn remove_tree(path: &Path) -> std::io::Result<()> {
+    std::fs::remove_dir_all(path).or_else(|_| {
+        let _ = each_opened_up(path, &mut |_, _| Ok(()));
+        std::fs::remove_dir_all(path)
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -567,5 +701,11 @@ lrwxr-xr-x  0 0      0           0 Apr 12  2025 link -> los.bin
         assert_eq!(base_name(Path::new("/x/backup.TAR.GZ")), "backup");
         assert_eq!(base_name(Path::new("/x/v1.2.7z")), "v1.2");
         assert_eq!(base_name(Path::new("/x/.zip")), "Archief");
+    }
+
+    #[test]
+    fn claimed_sizes_never_wrap_around() {
+        let line = "-rw-r--r--  0 0      0      9223372036854775807 Jan  1  2026 a.bin\n";
+        assert_eq!(parse_listing(&line.repeat(3)).bytes, i64::MAX as u64);
     }
 }

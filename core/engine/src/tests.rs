@@ -1043,6 +1043,113 @@ fn downloaded_archive_passes_its_quarantine_on() {
     assert_eq!(read(&out.outputs[0].join("dag 1/a.bin")), mark);
 }
 
+/// Files that refuse the mark (access rule, locked, read-only, in a hidden-away
+/// folder) must not slip past Gatekeeper.
+#[cfg(target_os = "macos")]
+#[test]
+fn archive_cannot_dodge_the_quarantine() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("bron/App");
+    std::fs::create_dir_all(app.join("map")).unwrap();
+    let files = ["rule", "locked", "readonly", "map/tool"];
+    for f in files {
+        std::fs::write(app.join(f), "#!/bin/sh\n").unwrap();
+    }
+    let sh = |program: &str, args: &[&str], path: &Path| {
+        let o = std::process::Command::new(program)
+            .args(args)
+            .arg(path)
+            .output()
+            .unwrap();
+        (
+            o.status.success(),
+            String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        )
+    };
+    let deny = "everyone deny writeextattr,writeattr,delete,writesecurity";
+    assert!(sh("/bin/chmod", &["+a", deny], &app.join("rule")).0);
+    assert!(sh("/bin/chmod", &["+a", deny], &app.join("map")).0);
+    assert!(sh("/bin/chmod", &["555"], &app.join("readonly")).0);
+    assert!(sh("/usr/bin/chflags", &["uchg"], &app.join("locked")).0);
+    let tar = dir.path().join("download.tar");
+    pack(&dir.path().join("bron"), "App", &tar, "pax", &[]);
+    assert!(sh("/usr/bin/chflags", &["nouchg"], &app.join("locked")).0);
+    assert!(sh("/bin/chmod", &["-N"], &app.join("rule")).0);
+    assert!(sh("/bin/chmod", &["-N"], &app.join("map")).0);
+
+    let mark = "0083;6767a1b2;Safari;";
+    assert!(
+        sh(
+            "/usr/bin/xattr",
+            &["-w", "com.apple.quarantine", mark],
+            &tar
+        )
+        .0
+    );
+    let out = process(&tar, &Options::default())
+        .unwrap()
+        .outputs
+        .remove(0);
+    for f in files {
+        let (_, got) = sh(
+            "/usr/bin/xattr",
+            &["-p", "com.apple.quarantine"],
+            &out.join(f),
+        );
+        assert_eq!(got, mark, "{f}");
+    }
+    let mode = std::fs::metadata(out.join("readonly")).unwrap();
+    assert_eq!(
+        std::os::unix::fs::PermissionsExt::mode(&mode.permissions()) & 0o777,
+        0o555,
+        "keeps its own permissions"
+    );
+    assert!(leftovers(dir.path()).is_empty());
+}
+
+// MARK: Files made to overwhelm the Mac
+
+/// A PNG that only says how large it is: enough to refuse it.
+fn png_header(dir: &Path, w: u32, h: u32) -> PathBuf {
+    let path = dir.join("bomb.png");
+    let mut png = std::fs::read(sample_png(dir)).unwrap();
+    png[16..20].copy_from_slice(&w.to_be_bytes());
+    png[20..24].copy_from_slice(&h.to_be_bytes());
+    let crc = png[12..29].iter().fold(!0u32, |crc, &b| {
+        (0..8).fold(crc ^ b as u32, |c, _| {
+            (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg())
+        })
+    });
+    png[29..33].copy_from_slice(&(!crc).to_be_bytes());
+    std::fs::write(&path, png).unwrap();
+    path
+}
+
+#[test]
+fn refuses_a_picture_that_takes_all_memory() {
+    let dir = tempfile::tempdir().unwrap();
+    let bomb = png_header(dir.path(), 60_000, 60_000);
+    let err = process(&bomb, &opts(Format::Jpeg)).unwrap_err();
+    assert_eq!(err.code(), "too_large", "{err}");
+    assert!(!dir.path().join("bomb.jpg").exists() && leftovers(dir.path()).is_empty());
+}
+
+#[test]
+fn draws_a_huge_page_smaller() {
+    let dir = tempfile::tempdir().unwrap();
+    let pdf = pdf_with_inherited_resources(dir.path(), "poster.pdf", 1);
+    let mut doc = lopdf::Document::load(&pdf).unwrap();
+    for page in doc.get_pages().into_values().collect::<Vec<_>>() {
+        let size = vec![0.into(), 0.into(), 100_000.into(), 2_000.into()];
+        doc.get_dictionary_mut(page).unwrap().set("MediaBox", size);
+    }
+    doc.save(&pdf).unwrap();
+    let out = process(&pdf, &opts(Format::Jpeg)).unwrap();
+    // (These pages are turned a quarter.)
+    assert!((31_000..=32_000).contains(&out.height.unwrap()));
+    assert!((600..=700).contains(&out.width.unwrap()));
+}
+
 // MARK: Merging, turning pages, text recognition
 
 /// A PDF whose pages take their size and fonts from the page tree (allowed, and common).

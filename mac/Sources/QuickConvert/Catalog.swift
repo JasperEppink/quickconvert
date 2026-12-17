@@ -291,6 +291,9 @@ func errorMessage(code: String, message: String) -> String {
     case "wrong_password": L("That password is wrong.")
     case "archive_failed" where message.contains("empty"): L("This archive is empty.")
     case "archive_failed": L("Extracting failed. The archive is damaged, incomplete or of a kind QuickConvert doesn't know.")
+    case "too_large": L("This file is too large to open safely. It may be damaged, or made to slow down your Mac.")
+    case "no_space": L("There isn't enough free space on this disk.")
+    case "skipped": L("Not done: QuickConvert had to stop at another file.")
     case "pdf_failed": L("This PDF can't be read.")
     case "no_text": L("No text was found, not even with text recognition.")
     case "no_gain": L("This file is already as small as it gets.")
@@ -311,6 +314,8 @@ func errorMessage(code: String, message: String) -> String {
 
 func formatBytes(_ bytes: Int64) -> String {
     let mb = Double(bytes) / 1_000_000
+    if mb >= 99_950 { return "\(Int((mb / 1000).rounded())) GB" }
+    if mb >= 999.5 { return "\((mb / 1000).formatted(.number.precision(.fractionLength(1)))) GB" }
     if mb >= 100 { return "\(Int(mb.rounded())) MB" }
     if mb >= 1 { return "\(mb.formatted(.number.precision(.fractionLength(1)))) MB" }
     return "\(max(1, Int((mb * 1000).rounded()))) kB"

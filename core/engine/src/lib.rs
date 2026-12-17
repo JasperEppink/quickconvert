@@ -12,6 +12,7 @@ mod archive_ops;
 mod cancel;
 mod format;
 mod image_ops;
+mod limits;
 mod media_ops;
 mod ocr_ops;
 mod output;
@@ -20,6 +21,7 @@ mod words;
 
 pub use cancel::abort;
 pub use format::{Format, Kind};
+pub use limits::watch;
 pub use words::word;
 
 use serde::Serialize;
@@ -51,6 +53,10 @@ pub enum Error {
     WrongPassword,
     #[error("could not unpack: {0}")]
     Archive(String),
+    #[error("too large to open safely: {0}")]
+    TooLarge(String),
+    #[error("not enough free space on the disk")]
+    NoSpace,
     #[error("could not read the PDF: {0}")]
     Pdf(String),
     #[error("the PDF contains no text (scanned pages?)")]
@@ -85,6 +91,9 @@ impl Error {
             Error::Locked => "locked",
             Error::WrongPassword => "wrong_password",
             Error::Archive(_) => "archive_failed",
+            Error::TooLarge(_) | Error::Image(image::ImageError::Limits(_)) => "too_large",
+            Error::NoSpace => "no_space",
+            Error::Io(e) if e.kind() == std::io::ErrorKind::StorageFull => "no_space",
             Error::Pdf(_) => "pdf_failed",
             Error::NoText => "no_text",
             Error::NoGain => "no_gain",
