@@ -2,6 +2,8 @@
 //! Every line on stdout is one JSON object (JSON Lines), so apps can follow progress live.
 //! Stopping `qc` (SIGINT/SIGTERM) stops helper programs and removes unfinished files.
 
+mod pending;
+
 use clap::{Args, Parser, Subcommand};
 use qc_engine::{Crop, Format, Kind, Options, Outcome, Pages, Preset, Trim, word};
 use serde_json::json;
@@ -353,6 +355,7 @@ fn run(
         return ExitCode::from(2);
     }
     let mut any_failed = false;
+    pending::expect(files);
     for file in files {
         emit(json!({"event": "started", "input": file}));
         let mut last = -1.0;
@@ -386,13 +389,13 @@ fn run(
             };
             qc_engine::process_with_progress(file, &opts, &mut progress)
         });
-        match result {
+        pending::finish(|| match result {
             Ok(done) => emit(done_event(file, &done)),
             Err(e) => {
                 any_failed = true;
                 failed(file, &e);
             }
-        }
+        });
     }
     if any_failed {
         ExitCode::FAILURE
@@ -428,12 +431,16 @@ fn main() -> ExitCode {
         qc_engine::abort();
         std::process::exit(130);
     });
+    // A file that would take all memory or disk space: stop before it does.
+    qc_engine::watch(pending::stop);
 
     match Cli::parse().command {
         Command::Probe { files } => {
             let mut any_failed = false;
+            pending::expect(&files);
             for file in &files {
-                match qc_engine::probe(file) {
+                let result = qc_engine::probe(file);
+                pending::finish(|| match result {
                     Ok(info) => {
                         let mut v = serde_json::to_value(info).expect("ProbeInfo serialises");
                         v["event"] = json!("probe");
@@ -443,7 +450,7 @@ fn main() -> ExitCode {
                         any_failed = true;
                         failed(file, &e);
                     }
-                }
+                });
             }
             if any_failed {
                 ExitCode::FAILURE
@@ -562,6 +569,7 @@ fn main() -> ExitCode {
         Command::Merge { files, out } => {
             // One result from several files: reported as a job on the first one.
             let first = &files[0];
+            pending::expect(&files[..1]);
             emit(json!({"event": "started", "input": first}));
             let mut last = -1.0;
             let mut progress = |f: f64| {
@@ -572,20 +580,22 @@ fn main() -> ExitCode {
                     );
                 }
             };
-            match qc_engine::merge(&files, out, &mut progress) {
+            let result = qc_engine::merge(&files, out, &mut progress);
+            let mut code = ExitCode::SUCCESS;
+            pending::finish(|| match result {
                 Ok(done) => {
                     let mut event = done_event(first, &done);
                     event["bytes_before"] =
                         json!(files.iter().filter_map(|f| size(f)).sum::<u64>());
                     event["inputs"] = json!(files);
                     emit(event);
-                    ExitCode::SUCCESS
                 }
                 Err(e) => {
                     failed(first, &e);
-                    ExitCode::FAILURE
+                    code = ExitCode::FAILURE;
                 }
-            }
+            });
+            code
         }
         Command::Ocr { files, common } => {
             run(

@@ -4,7 +4,7 @@
 //! `sips` converts pixels as stored and copies the EXIF (including the
 //! orientation tag), so the normal pipeline turns the picture upright afterwards.
 
-use crate::{Error, Format, cancel};
+use crate::{Error, Format, cancel, limits};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -27,6 +27,7 @@ pub(crate) fn to_png(input: &Path, png: &Path) -> Result<(), Error> {
         )),
         other => other,
     };
+    limits::picture(decoded_size(input).map_err(unreadable)?)?;
     sips(&[
         "-s".as_ref(),
         "format".as_ref(),
@@ -35,7 +36,28 @@ pub(crate) fn to_png(input: &Path, png: &Path) -> Result<(), Error> {
         "--out".as_ref(),
         png.as_os_str(),
     ])
-    .map_err(unreadable)
+    .map_err(unreadable)?;
+    Ok(())
+}
+
+/// Bytes the picture takes once decoded, from its header.
+fn decoded_size(input: &Path) -> Result<u64, Error> {
+    let text = sips(&[
+        "-g".as_ref(),
+        "pixelWidth".as_ref(),
+        "-g".as_ref(),
+        "pixelHeight".as_ref(),
+        input.as_os_str(),
+    ])?;
+    let side = |key: &str| {
+        text.lines()
+            .filter_map(|l| l.trim().strip_prefix(key)?.trim().parse::<u64>().ok())
+            .next()
+            .unwrap_or(0)
+    };
+    Ok(side("pixelWidth:")
+        .saturating_mul(side("pixelHeight:"))
+        .saturating_mul(4))
 }
 
 /// Encodes the PNG at `png` as `to` (HEIC/AVIF) at `out`.
@@ -56,10 +78,12 @@ pub(crate) fn from_png(png: &Path, to: Format, quality: u8, out: &Path) -> Resul
         png.as_os_str(),
         "--out".as_ref(),
         out.as_os_str(),
-    ])
+    ])?;
+    Ok(())
 }
 
-fn sips(args: &[&std::ffi::OsStr]) -> Result<(), Error> {
+/// Runs `sips` and returns what it printed.
+fn sips(args: &[&std::ffi::OsStr]) -> Result<String, Error> {
     let child = Command::new(SIPS)
         .args(args)
         .stdin(Stdio::null())
@@ -80,5 +104,5 @@ fn sips(args: &[&std::ffi::OsStr]) -> Result<(), Error> {
             message: stderr.trim().to_string(),
         });
     }
-    Ok(())
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }

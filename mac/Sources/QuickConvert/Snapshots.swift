@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+// Not in the app people use (build.sh --install and --release): it lets any program
+// operate QuickConvert, with the access to files that QuickConvert has.
+#if DEBUG || QC_SNAPSHOTS
+
 /// Development aid: renders the app's screens to PNG files without showing
 /// anything on screen, so they can be checked without screen-recording rights.
 ///
@@ -166,3 +170,5 @@ private struct ShelfPreview: View {
 private struct ToastPreview: View {
     var body: some View { ToastContent(toast: Toast.shared) }
 }
+
+#endif

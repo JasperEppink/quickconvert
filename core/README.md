@@ -61,7 +61,12 @@ QC_PASSWORD=secret cargo run -p qc -- extract contract.zip     # the password th
 - **Extracting is safe.** Paths with `..` or a leading `/` are refused, so an archive never
   writes outside its folder. When the archive came from the internet, everything that
   comes out gets the same quarantine mark (as Archive Utility does), so macOS still checks
-  an app from it. `__MACOSX` clutter is left out.
+  an app from it; a file that can't be marked stops the extraction. `__MACOSX` clutter is
+  left out.
+- **No bombs.** An archive that doesn't fit on the disk, or a picture over 1 GB in memory, is
+  refused beforehand; a huge PDF page is drawn smaller. Meanwhile `qc` watches its own memory
+  and the free disk space, and stops in time (`engine/src/limits.rs`). The app's panel warns
+  before extracting when an archive doesn't fit or grows suspiciously (over 1 GB and 100 times).
 - **Passwords never go on a command line**, which every user of a Mac can read with `ps`.
   The app hands a zip's password to `qc` in `QC_PASSWORD`.
 
@@ -86,7 +91,7 @@ Error codes: `not_found`, `unknown_format`, `unsupported`, `same_as_input`,
 `invalid_crop`, `invalid_pages`, `invalid_trim`, `invalid_option`, `encrypted`,
 `pdf_failed`, `no_text`, `no_gain`, `missing_tool`, `tool_failed`, `decode_failed`,
 `encode_failed`, `locked` (archive with a password), `wrong_password`, `archive_failed`,
-`io`. The app shows its own message for each code. The exit code is `1` when at least one
+`too_large`, `no_space`, `skipped` (`qc` had to stop at an earlier file), `io`. The app shows its own message for each code. The exit code is `1` when at least one
 file failed.
 
 ## Tests

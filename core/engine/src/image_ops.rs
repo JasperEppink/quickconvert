@@ -1,5 +1,5 @@
 use crate::output::Staged;
-use crate::{Crop, Error, Format, Options, Outcome, pdf_ops, single_output};
+use crate::{Crop, Error, Format, Options, Outcome, limits, pdf_ops, single_output};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::imageops::{self, FilterType};
@@ -90,9 +90,13 @@ pub(crate) fn load(
         system_decode(input, tmp.path())?;
         return load(tmp.path(), Format::Png, keep_metadata);
     }
-    let mut decoder = ImageReader::open(input)?
-        .with_guessed_format()?
-        .into_decoder()?;
+    let mut reader = ImageReader::open(input)?.with_guessed_format()?;
+    let mut most = image::Limits::default();
+    most.max_alloc = Some(limits::MAX_PICTURE);
+    reader.limits(most);
+    let mut decoder = reader.into_decoder()?;
+    // `into_decoder` limits what the decoder uses, not the picture that comes out.
+    limits::picture(decoder.total_bytes())?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let exif = match keep_metadata {
         true => decoder.exif_metadata().ok().flatten(),

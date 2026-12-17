@@ -147,6 +147,60 @@ enum Estimate {
         default:
             result = nil
         }
-        return result.map { Int64(max(1000, $0)) }
+        // An archive can claim any size: at most a petabyte, so adding up never overflows.
+        return result.map { Int64(min(max(1000, $0), 1e15)) }
     }
+}
+
+/// What to know before extracting: it doesn't fit on the disk, or a small archive
+/// becomes suspiciously large (a "zip bomb"). Goes by the sizes the archive states.
+enum ExtractCheck {
+    /// As in the engine (core/engine/src/limits.rs), which refuses what doesn't fit: a
+    /// result over 100 MB must leave 1 GB free.
+    private static let small = 100.0 * 1_048_576
+    private static let keepFree = 1_073_741_824.0
+    /// Photos, documents and apps stay far below this; a file of only zeros gets to about 1000.
+    private static let suspiciousSize = 1e9
+    private static let suspiciousGrowth = 100.0
+
+    @MainActor
+    static func warnings(for files: [MediaFile]) -> [String] {
+        var warnings: [String] = []
+        // Per disk: the engine extracts next to each archive, wherever the result goes after.
+        var disks: [(id: NSObject?, free: Double, bytes: Double)] = []
+        for f in files {
+            guard let bytes = f.info?.unpackedBytes.map(Double.init) else { continue }
+            let folder = f.url.deletingLastPathComponent()
+            guard let disk = try? folder.resourceValues(forKeys: [.volumeIdentifierKey, .volumeAvailableCapacityKey]),
+                  let free = disk.volumeAvailableCapacity else { continue }
+            let id = disk.volumeIdentifier as? NSObject
+            if let i = disks.firstIndex(where: { $0.id == id }) {
+                disks[i].bytes += bytes
+            } else {
+                disks.append((id, Double(free), bytes))
+            }
+        }
+        for disk in disks {
+            let needed = disk.bytes + (disk.bytes > small ? keepFree : 0)
+            if needed > disk.free {
+                warnings.append(L("Not enough space on this disk: extracting needs \(size(needed)) free, and there is \(size(disk.free))."))
+            }
+        }
+        let suspicious = files.compactMap { f -> (name: String, bytes: Double)? in
+            guard let bytes = f.info?.unpackedBytes.map(Double.init),
+                  bytes >= suspiciousSize, bytes > Double(f.size) * suspiciousGrowth else { return nil }
+            return (f.url.lastPathComponent, bytes)
+        }
+        if suspicious.count > 1 {
+            let total = suspicious.reduce(0) { $0 + $1.bytes }
+            warnings.append(L("\(suspicious.count) of these archives are small but become \(size(total)) together. Only extract them if you trust where they came from."))
+        } else if let only = suspicious.first {
+            warnings.append(files.count == 1
+                ? L("This small file becomes \(size(only.bytes)). Only extract it if you trust where it came from.")
+                : L("‘\(only.name)’ is small but becomes \(size(only.bytes)). Only extract it if you trust where it came from."))
+        }
+        return warnings
+    }
+
+    private static func size(_ bytes: Double) -> String { formatBytes(Int64(min(bytes, 1e15))) }
 }

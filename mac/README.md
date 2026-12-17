@@ -38,6 +38,7 @@ signs everything.
 | `Support/make-notices.py` | `Licenses.txt` in the app: all software by others, with their license texts |
 | `Support/make-signing-cert.sh` | a local signing certificate, so macOS keeps permissions across builds |
 | `Support/App.entitlements` | what the app needs under the hardened runtime: asking Finder what's selected |
+| `Support/OwnLibraries.entitlements` | only without a Developer ID: lets the hardened runtime load the app's own libraries |
 
 The Finder extension is built without Xcode: `build.sh` compiles it with `swiftc` (with
 `_NSExtensionMain` as its entry point), together with `Catalog.swift`, so the menu knows
@@ -73,7 +74,8 @@ build/QuickConvert.app/Contents/MacOS/QuickConvert --snapshot /tmp/shots "home; 
 ## Screens without a screen
 
 The app can draw its screens into PNG files without showing them, so they can be checked
-without screen-recording rights:
+without screen-recording rights. Only a plain `./build.sh` can do this; `--install` and
+`--release` leave it out, so no other program can operate the app people use:
 
 ```bash
 build/QuickConvert.app/Contents/MacOS/QuickConvert --snapshot /tmp/shots \

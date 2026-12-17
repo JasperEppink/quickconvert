@@ -81,6 +81,9 @@
 "That password is wrong." = "Dat wachtwoord klopt niet.";
 "This archive is empty." = "Dit archief is leeg.";
 "Extracting failed. The archive is damaged, incomplete or of a kind QuickConvert doesn't know." = "Uitpakken is mislukt. Het archief is beschadigd, onvolledig of van een soort dat QuickConvert niet kent.";
+"This file is too large to open safely. It may be damaged, or made to slow down your Mac." = "Dit bestand is te groot om veilig te openen. Misschien is het beschadigd, of gemaakt om je Mac te vertragen.";
+"There isn't enough free space on this disk." = "Er is niet genoeg vrije ruimte op deze schijf.";
+"Not done: QuickConvert had to stop at another file." = "Niet gedaan: QuickConvert moest stoppen bij een ander bestand.";
 "This PDF can't be read." = "Deze PDF kan niet gelezen worden.";
 "No text was found, not even with text recognition." = "Er is geen tekst gevonden, ook niet met tekstherkenning.";
 "This file is already as small as it gets." = "Dit bestand is al zo klein als het kan.";
@@ -202,6 +205,10 @@
 "and many more" = "en nog veel meer";
 "and %lld more" = "en nog %lld";
 "Looking inside…" = "Inhoud bekijken…";
+"Not enough space on this disk: extracting needs %@ free, and there is %@." = "Niet genoeg ruimte op deze schijf: voor het uitpakken is %@ vrij nodig, en er is %@.";
+"This small file becomes %@. Only extract it if you trust where it came from." = "Dit kleine bestand wordt %@. Pak het alleen uit als je vertrouwt waar het vandaan komt.";
+"%lld of these archives are small but become %@ together. Only extract them if you trust where they came from." = "%lld van deze archieven zijn klein maar worden samen %@. Pak ze alleen uit als je vertrouwt waar ze vandaan komen.";
+"‘%@’ is small but becomes %@. Only extract it if you trust where it came from." = "‘%@’ is klein maar wordt %@. Pak het alleen uit als je vertrouwt waar het vandaan komt.";
 "Comes out as the folder ‘%@’" = "Komt eruit als map ‘%@’";
 "Comes out as ‘%@’" = "Komt eruit als ‘%@’";
 "Goes into a new folder ‘%@’" = "Komt in een nieuwe map ‘%@’";

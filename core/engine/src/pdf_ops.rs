@@ -4,7 +4,7 @@
 
 use crate::image_ops;
 use crate::output::{Staged, next_to};
-use crate::{Error, Format, Options, Outcome, Pages, single_output};
+use crate::{Error, Format, Options, Outcome, Pages, limits, single_output};
 use image::{DynamicImage, GrayImage, RgbImage, RgbaImage};
 use lopdf::{Document, Object, ObjectId, Stream, dictionary};
 use std::collections::HashSet;
@@ -310,7 +310,12 @@ fn shrink_one(stream: &mut Stream, channels: u8, max_px: u32, quality: u8) -> Op
             img
         }
         [b"FlateDecode"] if !dict.has(b"DecodeParms") => {
-            let raw = stream.decompressed_content().ok()?;
+            // Exactly the pixels it says it has: a stream that holds more isn't a picture.
+            let size = w as u64 * h as u64 * channels as u64;
+            limits::picture(size).ok()?;
+            let raw = stream
+                .decompressed_content_with_limit(size as usize + 1024)
+                .ok()?;
             match channels {
                 1 => DynamicImage::ImageLuma8(GrayImage::from_raw(w, h, raw)?),
                 _ => DynamicImage::ImageRgb8(RgbImage::from_raw(w, h, raw)?),
@@ -335,6 +340,17 @@ fn shrink_one(stream: &mut Stream, channels: u8, max_px: u32, quality: u8) -> Op
     stream.set_content(jpeg);
     stream.allows_compression = false;
     Some(())
+}
+
+/// Largest page picture: A0 at 300 dpi fits.
+const MAX_PAGE_PIXELS: f32 = 150e6;
+const MAX_PAGE_SIDE: f32 = 32_000.0;
+
+/// `scale`, or less when a page of `w` × `h` points would become too large a picture.
+fn page_scale(scale: f32, w: f32, h: f32) -> f32 {
+    scale
+        .min((MAX_PAGE_PIXELS / (w * h).max(1.0)).sqrt())
+        .min(MAX_PAGE_SIDE / w.max(h).max(1.0))
 }
 
 /// PDF → one image per page: `Contract (pagina 1).jpg`, …
@@ -362,6 +378,8 @@ fn render(
     let mut size = None;
     for (i, &n) in keep.iter().enumerate() {
         let page = &pages[n as usize - 1];
+        let (w, h) = page.render_dimensions();
+        let scale = page_scale(scale, w, h);
         let pix = hayro::render(
             page,
             &cache,
