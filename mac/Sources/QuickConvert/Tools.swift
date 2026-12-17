@@ -707,6 +707,27 @@ private struct ExtractTool: View {
         } else {
             note(L("Looking inside…"))
         }
+        if !ExtractCheck.warnings(for: model.files).isEmpty {
+            // Looks again every few seconds: the user may be making room.
+            TimelineView(.periodic(from: .now, by: 3)) { _ in
+                VStack(spacing: 8) {
+                    ForEach(ExtractCheck.warnings(for: model.files), id: \.self) { warning($0) }
+                }
+            }
+        }
+    }
+
+    private func warning(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Color.warn)
+                .accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .card(14)
     }
 
     /// Mirrors the engine: one thing inside comes out as itself, more go in a folder.

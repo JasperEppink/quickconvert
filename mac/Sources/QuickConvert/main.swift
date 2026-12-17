@@ -11,10 +11,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         let args = CommandLine.arguments
+        #if DEBUG || QC_SNAPSHOTS
         if let i = args.firstIndex(of: "--snapshot"), args.count > i + 2 {
             Snapshots.run(outDir: URL(fileURLWithPath: args[i + 1]), script: args[i + 2])
             return
         }
+        #endif
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {

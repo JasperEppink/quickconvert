@@ -36,7 +36,10 @@ echo "▸ Sparkle (updates)"
 echo "▸ App"
 # The default build system needs Xcode; the native one works with only the Command Line Tools.
 # -file-prefix-map: source paths in the binary (for error messages) without your home folder.
-(cd "$MAC" && swift build -c release --build-system native -Xswiftc -file-prefix-map -Xswiftc "$MAC=quickconvert" 2>&1 \
+# --snapshot (screens to PNG files) is only in a plain build, not in the app people use.
+SNAPSHOTS=(-Xswiftc -DQC_SNAPSHOTS)
+if [ -n "$MODE" ]; then SNAPSHOTS=(); fi
+(cd "$MAC" && swift build -c release --build-system native ${SNAPSHOTS[@]+"${SNAPSHOTS[@]}"} -Xswiftc -file-prefix-map -Xswiftc "$MAC=quickconvert" 2>&1 \
     | grep -v "has been deprecated" || true)
 test -x "$MAC/.build/release/QuickConvert"
 
@@ -129,15 +132,20 @@ python3 "$MAC/Support/make-notices.py" "$APP" "$ROOT/core" "$FFMPEG"
 
 # Sign with, in this order:
 # - QC_DEVELOPER_ID, a "Developer ID Application" certificate (paid Apple account):
-#   then the app opens on every Mac. Uses the hardened runtime, as notarising requires.
+#   then the app opens on every Mac.
 # - the local certificate "QuickConvert Local Signing" when this Mac has one: macOS
 #   then recognises every new build as the same app, so permissions such as Full
 #   Disk Access stay granted after an update. Only for this Mac.
 # - ad hoc: works too, but macOS forgets those permissions with each build.
-RUNTIME=()
+# Always with the hardened runtime, so no other program can put its code into QuickConvert
+# and use its access to files.
+RUNTIME=(--options runtime)
+ENTITLEMENTS="$MAC/build/App.entitlements"
+cp "$MAC/Support/App.entitlements" "$ENTITLEMENTS"
+LIBRARIES=()
 if [ -n "${QC_DEVELOPER_ID:-}" ]; then
     IDENTITY="$QC_DEVELOPER_ID"
-    RUNTIME=(--options runtime --timestamp)
+    RUNTIME+=(--timestamp)
     echo "▸ Signing with $IDENTITY"
 else
     # `security` fails when there's no such certificate: that's fine, then it's ad hoc.
@@ -148,6 +156,9 @@ else
         IDENTITY="-"
         echo "▸ Signing ad hoc (no local certificate; see mac/README.md)"
     fi
+    # No team in the signature: our own libraries need an exception (see the file).
+    LIBRARIES=(--entitlements "$MAC/Support/OwnLibraries.entitlements")
+    /usr/libexec/PlistBuddy -c "Merge $MAC/Support/OwnLibraries.entitlements" "$ENTITLEMENTS" > /dev/null
 fi
 sign() { codesign --force --sign "$IDENTITY" ${RUNTIME[@]+"${RUNTIME[@]}"} "$@"; }
 # Inside out: libraries, helper programs, the Finder extension (sandboxed, as macOS
@@ -164,11 +175,21 @@ if [ -d "$SPARKLE" ]; then
     sign "$SPARKLE/Versions/B/Updater.app"
     sign "$SPARKLE"
 fi
-for tool in qc qc-ocr ffmpeg ffprobe; do
-    if [ -e "$APP/Contents/MacOS/$tool" ]; then sign --identifier "nl.quickconvert.$tool" "$APP/Contents/MacOS/$tool"; fi
+for tool in qc qc-ocr; do sign --identifier "nl.quickconvert.$tool" "$APP/Contents/MacOS/$tool"; done
+for tool in ffmpeg ffprobe; do
+    if [ -e "$APP/Contents/MacOS/$tool" ]; then
+        sign --identifier "nl.quickconvert.$tool" ${LIBRARIES[@]+"${LIBRARIES[@]}"} "$APP/Contents/MacOS/$tool"
+    fi
 done
 sign --entitlements "$MAC/Extension/Extension.entitlements" "$APPEX"
-sign --entitlements "$MAC/Support/App.entitlements" "$APP"
+sign --entitlements "$ENTITLEMENTS" "$APP"
+for program in "$APP"/Contents/MacOS/* "$APPEX"; do
+    INFO="$(codesign -dv "$program" 2>&1)"
+    if ! grep -q "flags=.*runtime" <<<"$INFO"; then
+        echo "✗ No hardened runtime: $program" >&2
+        exit 1
+    fi
+done
 
 if [ "$MODE" = "--release" ]; then
     # Nothing handed out may contain your home folder (user name).
