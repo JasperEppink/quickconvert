@@ -23,7 +23,7 @@ final class FinderSync: FIFinderSync {
 
         let actions = NSMenu(title: "QuickConvert")
         for action in kind.quickActions where !action.usable(for: files).isEmpty && action.service != nil {
-            actions.addItem(item(action.title, symbol: action.symbol, id: action.id))
+            actions.addItem(item(action.title(for: files), symbol: action.symbol, id: action.id))
         }
         actions.addItem(.separator())
         actions.addItem(item(L("More options…"), symbol: "slider.horizontal.3", id: "open"))

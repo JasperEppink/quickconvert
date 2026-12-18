@@ -55,7 +55,7 @@ gear and move it to the Trash.
   selected in Finder.
 
 <p align="center">
-  <img src="docs/images/how.webp" width="640" alt="Dragging a photo from Finder to the side of the screen and dropping it on Shrink for Email; dropping it on More options to crop it; and clicking the menu bar icon, choosing a PDF and splitting it into three parts">
+  <img src="docs/images/how.webp" width="640" alt="Dragging a photo from Finder to the side of the screen and dropping it on Shrink JPG; dropping it on More options to crop it; and clicking the menu bar icon, choosing a PDF and splitting it into three parts">
 </p>
 
 ## Privacy

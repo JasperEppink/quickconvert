@@ -108,7 +108,7 @@ enum Kind: String, Codable {
         switch self {
         case .image: [
             QuickAction("image.jpg", "photo", "Convert to JPG", ["convert"], ["--to", "jpg"]),
-            QuickAction("image.email", "envelope", "Shrink for Email", ["shrink"], ["--preset", "email"]),
+            QuickAction("image.email", "arrow.down.right.and.arrow.up.left", "Shrink Image", ["shrink"], ["--preset", "email"]),
             QuickAction("image.png", "doc.richtext", "Convert to PNG", ["convert"], ["--to", "png"]),
             QuickAction("image.merge", "doc.on.doc", "Combine into One PDF", ["merge"], []),
         ]
@@ -125,7 +125,7 @@ enum Kind: String, Codable {
             QuickAction("pdf.jpg", "photo", "Pages to JPG", ["convert"], ["--to", "jpg"]),
         ]
         case .video: [
-            QuickAction("video.email", "envelope", "Shrink for Email", ["shrink"], ["--preset", "email"]),
+            QuickAction("video.email", "arrow.down.right.and.arrow.up.left", "Shrink Video", ["shrink"], ["--preset", "email"]),
             QuickAction("video.mp4", "film", "Convert to MP4", ["convert"], ["--to", "mp4"]),
             QuickAction("video.m4a", "music.note", "Extract Audio", ["convert"], ["--to", "m4a"]),
         ]
@@ -193,6 +193,20 @@ struct QuickAction: Identifiable {
         return urls.filter { !same.contains($0.pathExtension.lowercased()) }
     }
 
+    /// What to call it for these files: a shrink names what it shrinks, "Shrink HEIC".
+    func title(for urls: [URL]) -> String {
+        guard id.hasSuffix(".email") else { return title }
+        let types = Set(urls.map { Self.type(of: $0) })
+        guard types.count == 1, let type = types.first, !type.isEmpty else { return title }
+        return L("Shrink \(type)")
+    }
+
+    /// "HEIC" for IMG_2041.heic; JPEG and TIF by their usual names.
+    static func type(of url: URL) -> String {
+        let ext = url.pathExtension.uppercased()
+        return ["JPEG": "JPG", "TIF": "TIFF"][ext] ?? ext
+    }
+
     /// Needs choices in the panel first (where to cut a PDF).
     var opensPanel: Bool { id == "pdf.split" }
 
@@ -205,14 +219,14 @@ struct QuickAction: Identifiable {
     static let openService = "Open in QuickConvert…"
     private static let services = [
         "image.jpg": "QuickConvert: Convert to JPG",
-        "image.email": "QuickConvert: Shrink for Email",
+        "image.email": "QuickConvert: Shrink Image",
         "image.png": "QuickConvert: Convert to PNG",
         "audio.mp3": "QuickConvert: Convert to MP3",
         "audio.speech": "QuickConvert: Shrink (Speech)",
         "pdf.email": "QuickConvert: Shrink PDF",
         "pdf.split": "QuickConvert: Split into Parts…",
         "pdf.jpg": "QuickConvert: Pages to JPG",
-        "video.email": "QuickConvert: Shrink Video for Email",
+        "video.email": "QuickConvert: Shrink Video",
         "video.mp4": "QuickConvert: Convert to MP4",
         "video.m4a": "QuickConvert: Extract Audio",
         "archive.extract": "QuickConvert: Extract",
@@ -239,7 +253,7 @@ struct Favourite: Identifiable {
         Favourite(id: "pdf", symbol: "arrow.down.right.and.arrow.up.left", title: L("Smaller PDF"), action: "pdf.email", kind: .pdf),
         Favourite(id: "merge", symbol: "doc.on.doc", title: L("Merge PDFs"), action: "pdf.merge", kind: .pdf),
         Favourite(id: "mp3", symbol: "music.note", title: L("Audio → MP3"), action: "audio.mp3", kind: .audio),
-        Favourite(id: "mail", symbol: "envelope", title: L("Video for email"), action: "video.email", kind: .video),
+        Favourite(id: "mail", symbol: "arrow.down.right.and.arrow.up.left", title: L("Smaller video"), action: "video.email", kind: .video),
     ]
 }
 

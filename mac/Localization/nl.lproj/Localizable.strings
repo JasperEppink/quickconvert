@@ -43,7 +43,9 @@
 "under 25 MB" = "onder 25 MB";
 "Same quality, smaller" = "Zelfde kwaliteit, kleiner";
 "Convert to JPG" = "Converteer naar JPG";
-"Shrink for Email" = "Maak kleiner voor e-mail";
+"Shrink Image" = "Maak afbeelding kleiner";
+"Shrink Video" = "Maak video kleiner";
+"Shrink %@" = "Maak %@ kleiner";
 "Convert to PNG" = "Converteer naar PNG";
 "Combine into One PDF" = "Maak één PDF";
 "Convert to MP3" = "Converteer naar MP3";
@@ -56,7 +58,7 @@
 "Extract Audio" = "Haal het geluid eruit";
 "Smaller PDF" = "PDF kleiner";
 "Merge PDFs" = "PDF's samenvoegen";
-"Video for email" = "Video voor e-mail";
+"Smaller video" = "Video kleiner";
 "Audio → MP3" = "Audio → MP3";
 "HEIC → JPG" = "HEIC → JPG";
 "Next to the original" = "Naast origineel";
