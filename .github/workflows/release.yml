@@ -89,7 +89,11 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
       - name: Libraries for ffmpeg
-        run: brew install lame opus libvpx dav1d pkgconf
+        # GitHub's machines don't update Homebrew by themselves, so their list of versions can be
+        # weeks old: update it first, for the versions a Mac gets today (and the source release has).
+        run: |
+          brew update --quiet
+          brew install lame opus libvpx dav1d pkgconf
       - name: ffmpeg, from the source release
         env:
           GH_TOKEN: ${{ github.token }}
