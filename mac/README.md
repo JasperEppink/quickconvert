@@ -36,6 +36,7 @@ signs everything.
 | `Support/build-ffmpeg.sh` | an ffmpeg that may be handed out (LGPL, without x264/x265 or network code) |
 | `Support/fetch-sparkle.sh` | gets Sparkle once into `build/Sparkle` (framework and tools) |
 | `Support/make-notices.py` | `Licenses.txt` in the app: all software by others, with their license texts |
+| `Support/demos/` | the animations in the main README and the videos for posts, made from the app's own screens by `make.sh` |
 | `Support/make-signing-cert.sh` | a local signing certificate, so macOS keeps permissions across builds |
 | `Support/App.entitlements` | what the app needs under the hardened runtime: asking Finder what's selected |
 | `Support/OwnLibraries.entitlements` | only without a Developer ID: lets the hardened runtime load the app's own libraries |
@@ -88,4 +89,7 @@ Steps: `open:` (`load:` doesn't wait for the previews), `tab:`,
 `shelf:`, `quick:<action>:<path>`, `toast`, and for testing updates `updatecheck` and
 `updateinstall`. Snapshot mode puts the app's settings back as they were when it's done.
 With `QC_NO_GLASS=1` the panel is drawn without Liquid Glass, which doesn't show the
-background in a snapshot.
+background in a snapshot; with `QC_SNAPSHOT_CLEAR=1` screens come on a transparent background.
+
+When the app's look changes, `Support/demos/make.sh` makes the animations in the main README
+again (`--video` also makes videos for posts, in `build/demos`).

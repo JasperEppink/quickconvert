@@ -11,7 +11,11 @@ import SwiftUI
 ///   QuickConvert --snapshot <out-dir> "open:/a.heic; shot:convert; tab:1; shot:shrink; run; shot:done"
 ///
 /// Steps: open:<paths, comma-separated> (load: without waiting) · tab:<n> · set:<key>=<value> · run ·
-/// wait:<seconds> · shot:<name> · dark · light · home · shelf:<paths> · toast
+/// wait:<seconds> · shot:<name> · dark · light · home · shelf:<paths>[|<hot action>|<name>] ·
+/// toast[:<name>|<title>|<detail>[|<progress>]]
+///
+/// With `QC_SNAPSHOT_CLEAR=1` the screens come without a backdrop, on a transparent
+/// background, and without your own recent files (for Support/demos, the animations in the README).
 @MainActor
 enum Snapshots {
     static func run(outDir: URL, script: String) {
@@ -23,6 +27,8 @@ enum Snapshots {
         let saved = UserDefaults.standard.persistentDomain(forName: domain) ?? [:]
         Task {
             let model = AppModel.shared
+            // The animations are public: none of your own files in them.
+            if ProcessInfo.processInfo.environment["QC_SNAPSHOT_CLEAR"] != nil { model.recents = [] }
             var appearance = NSAppearance(named: .aqua)
             for step in steps {
                 let (cmd, arg) = split(step)
@@ -63,12 +69,13 @@ enum Snapshots {
                 case "shot":
                     render(PanelView(model: model), name: arg, outDir: outDir, appearance: appearance)
                 case "shelf":
-                    let urls = arg.split(separator: ",").map { URL(fileURLWithPath: String($0)) }
+                    let parts = arg.components(separatedBy: "|")
+                    let urls = parts[0].split(separator: ",").map { URL(fileURLWithPath: String($0)) }
                     let shelf = Shelf.shared
                     shelf.urls = urls
                     shelf.kind = urls.first.flatMap(Kind.of)
-                    shelf.hot = shelf.kind?.quickActions.first?.id
-                    render(ShelfPreview(shelf: shelf), name: "shelf", outDir: outDir, appearance: appearance)
+                    shelf.hot = parts.count > 1 ? parts[1] : shelf.kind?.quickActions.first?.id
+                    render(ShelfPreview(shelf: shelf), name: parts.count > 2 ? parts[2] : "shelf", outDir: outDir, appearance: appearance)
                     for (id, f) in shelf.targetFrames.sorted(by: { $0.value.minY < $1.value.minY }) {
                         print("target \(id): \(f.integral)  hit middle → \(shelf.target(at: CGPoint(x: f.midX, y: f.midY)) ?? "-")")
                     }
@@ -86,6 +93,13 @@ enum Snapshots {
                     #endif
                 case "access":
                     Welcome.shared.hasAccess = arg == "yes"
+                case "toast" where !arg.isEmpty:
+                    let parts = arg.components(separatedBy: "|")
+                    guard parts.count > 2 else { continue }
+                    Toast.shared.content = parts.count > 3
+                        ? .busy(title: parts[1], detail: parts[2], progress: Double(parts[3]) ?? 0)
+                        : .done(title: parts[1], detail: parts[2], outputs: [])
+                    render(ToastPreview(), name: parts[0], outDir: outDir, appearance: appearance)
                 case "toast":
                     Toast.shared.content = .busy(title: L("Shrink for Email"), detail: "IMG_2041.HEIC", progress: 0.42)
                     render(ToastPreview(), name: "toast-busy", outDir: outDir, appearance: appearance)
@@ -112,6 +126,8 @@ enum Snapshots {
         let (key, value) = (parts[0], parts[1])
         switch key {
         case "format": if let k = model.kind { model.formats[k] = value }
+        case "dropHot": model.dropHot = value == "yes"
+        case "busy": model.phase = .busy(Double(value) ?? 0)
         case "preset": model.presetIndex = Int(value) ?? 0
         case "ratio": model.setRatio(value)
         case "pdfMode": model.pdfMode = Int(value) ?? 0
@@ -131,19 +147,23 @@ enum Snapshots {
     /// Draws `view` over a desktop-like backdrop into `<outDir>/<name>.png`.
     private static func render<V: View>(_ view: V, name: String, outDir: URL, appearance: NSAppearance?) {
         let dark = appearance?.name == .darkAqua
+        let clear = ProcessInfo.processInfo.environment["QC_SNAPSHOT_CLEAR"] != nil
         let backdrop = ZStack {
-            LinearGradient(colors: dark ? [Color(white: 0.12), Color(red: 0.1, green: 0.12, blue: 0.2)]
-                                        : [Color(red: 0.78, green: 0.86, blue: 0.98), Color(red: 0.93, green: 0.88, blue: 0.97)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            view.padding(24)
+            if !clear {
+                LinearGradient(colors: dark ? [Color(white: 0.12), Color(red: 0.1, green: 0.12, blue: 0.2)]
+                                            : [Color(red: 0.78, green: 0.86, blue: 0.98), Color(red: 0.93, green: 0.88, blue: 0.97)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            view.padding(clear ? 0 : 24)
         }
         .fixedSize()
         .environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: backdrop)
         host.appearance = appearance
-        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 500, height: 900),
+        let window = (clear ? SharpWindow.self : NSWindow.self).init(contentRect: NSRect(x: -10000, y: -10000, width: 500, height: 900),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = appearance
+        if clear { (window.isOpaque, window.backgroundColor) = (false, .clear) }
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize
@@ -151,7 +171,13 @@ enum Snapshots {
         host.frame = NSRect(origin: .zero, size: size)
         host.layoutSubtreeIfNeeded()
         host.display()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        // Clear screens get enlarged in the animations: twice as sharp as a Retina display.
+        let rep = clear
+            ? NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 4), pixelsHigh: Int(size.height * 4), bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            : host.bitmapImageRepForCachingDisplay(in: host.bounds)
+        guard let rep else { return }
+        rep.size = size
         (appearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
             host.cacheDisplay(in: host.bounds, to: rep)
         }
@@ -159,6 +185,11 @@ enum Snapshots {
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
         print("wrote \(url.path)")
     }
+}
+
+/// Draws text four pixels to a point, for screens that get enlarged.
+private final class SharpWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 4 }
 }
 
 /// The shelf and toast contents, for snapshots.
