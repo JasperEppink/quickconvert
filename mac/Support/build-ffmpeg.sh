@@ -6,12 +6,14 @@
 #
 #   Support/build-ffmpeg.sh             downloads ffmpeg-$VERSION.tar.xz from ffmpeg.org
 #   Support/build-ffmpeg.sh <tarball>   uses a source tarball you already have
+#   Support/build-ffmpeg.sh --version   only says which version it would build
 #
 # Libraries from Homebrew: brew install lame opus libvpx dav1d
 # Result: mac/build/ffmpeg (keep the tarball: it is the source to offer with a release).
 set -euo pipefail
 
 VERSION="${FFMPEG_VERSION:-9.1}"
+if [ "${1:-}" = "--version" ]; then echo "$VERSION"; exit 0; fi
 MAC="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$MAC/build/ffmpeg-src"
 PREFIX="$MAC/build/ffmpeg"
