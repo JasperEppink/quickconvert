@@ -33,7 +33,7 @@ GitHub does the work; trying it and publishing it stay yours.
 5. **Write what's new** in the draft, short and friendly, and **publish** it, as the latest
    release and within 90 days (GitHub keeps the signed feed that long).
    [feed.yml](.github/workflows/feed.yml) then checks that the download link gives this DMG
-   and puts the new feed in `appcast.xml` on `main`. That order matters: the feed points at
+   and commits the new feed to `appcast.xml` on `main`. That order matters: the feed points at
    `…/latest/download/QuickConvert.dmg`, so the release must be there first.
 6. **Check** that the previous version finds the update (gear → *Check for updates…*).
 
@@ -107,6 +107,24 @@ before it, on a machine without keys.
 
 The workflow stops when one of these isn't the key or certificate of the versions before.
 
+**For the feed**: `main` only takes pull requests (ruleset *Protect main*), so *Update feed*
+pushes with a deploy key of its own, the one exception to that rule.
+
+1. *Settings → Environments → New environment*, named `feed`. No reviewers (publishing the
+   release is your OK); *Deployment branches and tags*: the **tag** `v*` and the **branch**
+   `main` (for *Run workflow*).
+2. A key that can only write to this repository:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "QuickConvert feed" -f ~/Desktop/feed-key
+   gh repo deploy-key add ~/Desktop/feed-key.pub --allow-write --title "Update feed"
+   gh secret set FEED_DEPLOY_KEY --env feed < ~/Desktop/feed-key
+   rm ~/Desktop/feed-key ~/Desktop/feed-key.pub
+   ```
+
+   No backup needed: when it's lost, make a new one the same way.
+3. The ruleset *Protect main* (*Settings → Rules*) has *Deploy keys* in its bypass list.
+
 ## Once per Mac
 
 Only for building on your own Mac, as [by hand](#by-hand) does.
@@ -159,13 +177,17 @@ Without GitHub Actions, on a Mac with everything from [Once per Mac](#once-per-m
    gh release create "v$VERSION" --latest --title "QuickConvert $VERSION" --notes-file notes.md \
      mac/build/QuickConvert.dmg
    ```
-3. **Then publish the update**, by committing the new feed. (*Update feed* on GitHub fails for
-   this release, because GitHub didn't build it. That's fine.)
+3. **Then publish the update**, with a pull request that changes only the feed. (*Update feed*
+   on GitHub fails for this release, because GitHub didn't build it. That's fine.)
 
    ```bash
+   git switch -c "feed/$VERSION" origin/main
    cp mac/build/releases/appcast.xml appcast.xml
-   git commit -m "Update feed: $VERSION" appcast.xml && git push
+   git commit -m "Update feed: $VERSION" appcast.xml && git push -u origin HEAD
+   gh pr create --fill
    ```
+
+   and merge it once its checks are green.
 
 ## With a paid Apple developer account
 

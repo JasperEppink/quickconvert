@@ -1,6 +1,9 @@
 # After a release v<version> is published: offers it to installed apps, by putting the feed
 # that release.yml made (and signed, for exactly this DMG) in appcast.xml on main.
 # When it failed: Run workflow, with the tag.
+#
+# It pushes with a deploy key of its own (secret FEED_DEPLOY_KEY, environment `feed`): main
+# only takes pull requests, and that key is the one exception (ruleset "Protect main").
 name: Update feed
 
 on:
@@ -24,8 +27,9 @@ jobs:
     if: startsWith(inputs.tag || github.event.release.tag_name, 'v') && !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: feed
     permissions:
-      contents: write # appcast.xml on main
+      contents: read
       actions: read # the feed from the release run
     env:
       GH_TOKEN: ${{ github.token }}
@@ -66,19 +70,31 @@ jobs:
           done
           echo "::error::The download link doesn't give the DMG of $TAG. Is it set as the latest release?"
           exit 1
+      - name: The deploy key is there
+        env:
+          KEY: ${{ secrets.FEED_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The environment 'feed' has no FEED_DEPLOY_KEY (see RELEASE.md)"
+            exit 1
+          fi
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: main
+          path: main
+          ssh-key: ${{ secrets.FEED_DEPLOY_KEY }}
       - name: Update appcast.xml on main
         run: |
-          gh api "repos/$GH_REPO/contents/appcast.xml?ref=main" > "$RUNNER_TEMP/live.json"
-          jq -r .content "$RUNNER_TEMP/live.json" | base64 --decode > "$RUNNER_TEMP/live.xml"
           FEED="$RUNNER_TEMP/feed/appcast.xml"
-          if cmp -s "$FEED" "$RUNNER_TEMP/live.xml"; then
+          if cmp -s "$FEED" main/appcast.xml; then
             echo "appcast.xml offers $TAG already"
             exit 0
           fi
-          mac/Support/check-feed.py "$FEED" "$RUNNER_TEMP/QuickConvert.dmg" "${TAG#v}" "$RUNNER_TEMP/live.xml"
-          # Through the API: GitHub refuses it when main's appcast.xml changed in between.
-          SHA="$(jq -r .sha "$RUNNER_TEMP/live.json")"
-          jq -n --rawfile feed "$FEED" --arg sha "$SHA" --arg message "Update feed: ${TAG#v}" \
-            '{branch: "main", message: $message, sha: $sha, content: ($feed | @base64)}' > "$RUNNER_TEMP/commit.json"
-          gh api --method PUT "repos/$GH_REPO/contents/appcast.xml" --silent --input "$RUNNER_TEMP/commit.json"
+          mac/Support/check-feed.py "$FEED" "$RUNNER_TEMP/QuickConvert.dmg" "${TAG#v}" main/appcast.xml
+          cp "$FEED" main/appcast.xml
+          git -C main -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Update feed: ${TAG#v}" appcast.xml
+          # Refused when main moved in between: then run it again.
+          git -C main push origin HEAD:main
           echo "Installed apps now find $TAG." >> "$GITHUB_STEP_SUMMARY"
