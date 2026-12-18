@@ -139,6 +139,18 @@ struct Recent: Codable, Identifiable {
     var url: URL { URL(fileURLWithPath: path) }
 }
 
+/// A drag on the crop picture: what it does, where it began, and the frame at that moment.
+struct CropDrag {
+    enum Mode: Equatable {
+        case move, draw, none
+        /// Which sides follow the mouse: one for a side, two for a corner.
+        case resize(left: Bool, right: Bool, top: Bool, bottom: Bool)
+    }
+    let mode: Mode
+    let from: CGPoint
+    let start: CGRect
+}
+
 /// How a drag on the trim strip started.
 struct TrimDrag {
     enum Mode { case start, end, move }
@@ -171,9 +183,10 @@ final class AppModel {
     // Shrink
     var presetIndex = 0
     // Crop: rectangle as fractions of the upright picture.
+    static let wholePicture = CGRect(x: 0, y: 0, width: 1, height: 1)
     var ratio = "Free"
-    var crop = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8)
-    var cropDragStart: CGRect?
+    var crop = wholePicture
+    var cropDrag: CropDrag?
     // Trim: fractions of the duration.
     var trimA = 0.0
     var trimB = 1.0
@@ -279,7 +292,7 @@ final class AppModel {
         presetIndex = 0
         quality = 0.8
         ratio = "Free"
-        crop = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8)
+        crop = Self.wholePicture
         trimA = 0
         trimB = 1
         pdfMode = 0
@@ -616,11 +629,8 @@ final class AppModel {
 
     func setRatio(_ r: String) {
         ratio = r
-        guard let w = file?.info?.width, let h = file?.info?.height, w > 0, h > 0 else { return }
-        if r == "Free" {
-            crop = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8)
-            return
-        }
+        // Free keeps the frame as it is: it only lets go of the shape.
+        guard r != "Free", let w = file?.info?.width, let h = file?.info?.height, w > 0, h > 0 else { return }
         let parts = r.split(separator: ":").compactMap { Double($0) }
         guard parts.count == 2 else { return }
         // Largest centred area with this ratio, 90% of the picture.
@@ -638,6 +648,76 @@ final class AppModel {
         guard p.count == 2 else { return nil }
         // In fractions: (cw * W) / (ch * H) = p0 / p1
         return (p[0] / p[1]) * Double(h) / Double(w)
+    }
+
+    /// What a drag starting at `p` does; `frame` is where the picture is drawn.
+    func cropMode(at p: CGPoint, in frame: CGRect) -> CropDrag.Mode {
+        let box = CGRect(x: frame.minX + crop.minX * frame.width, y: frame.minY + crop.minY * frame.height,
+                         width: crop.width * frame.width, height: crop.height * frame.height)
+        // Handles reach this far; less far inwards in a small frame, so it can still be moved.
+        let reach: CGFloat = 14
+        let inX = min(reach, box.width / 4), inY = min(reach, box.height / 4)
+        let left = p.x >= box.minX - reach && p.x <= box.minX + inX
+        let right = p.x <= box.maxX + reach && p.x >= box.maxX - inX
+        let top = p.y >= box.minY - reach && p.y <= box.minY + inY
+        let bottom = p.y <= box.maxY + reach && p.y >= box.maxY - inY
+        let free = ratio == "Free"
+        if (left || right) && (top || bottom) {
+            return .resize(left: left, right: right, top: top, bottom: bottom)
+        }
+        if free {
+            if (left || right) && p.y > box.minY && p.y < box.maxY {
+                return .resize(left: left, right: right, top: false, bottom: false)
+            }
+            if (top || bottom) && p.x > box.minX && p.x < box.maxX {
+                return .resize(left: false, right: false, top: top, bottom: bottom)
+            }
+        }
+        if box.contains(p) {
+            // A frame around the whole picture has nowhere to go: draw a new one instead.
+            return free && crop.width > 0.999 && crop.height > 0.999 ? .draw : .move
+        }
+        return free ? .draw : .none
+    }
+
+    func dragCrop(_ d: CropDrag, to p: CGPoint, in frame: CGRect) {
+        let start = d.start
+        let minSize = 0.05
+        let dx = (p.x - d.from.x) / frame.width, dy = (p.y - d.from.y) / frame.height
+        switch d.mode {
+        case .none:
+            break
+        case .move:
+            crop.origin.x = min(1 - start.width, max(0, start.minX + dx))
+            crop.origin.y = min(1 - start.height, max(0, start.minY + dy))
+        case .draw:
+            // A click that slips a little doesn't replace the frame.
+            guard hypot(p.x - d.from.x, p.y - d.from.y) >= 5 else { crop = start; return }
+            func span(_ from: Double, _ to: Double) -> (Double, Double) {
+                let a = min(1, max(0, from)), b = min(1, max(0, to))
+                let size = max(minSize, abs(b - a))
+                let low = min(1 - size, max(0, to < from ? a - size : a))
+                return (low, size)
+            }
+            let (x, w) = span((d.from.x - frame.minX) / frame.width, (p.x - frame.minX) / frame.width)
+            let (y, h) = span((d.from.y - frame.minY) / frame.height, (p.y - frame.minY) / frame.height)
+            crop = CGRect(x: x, y: y, width: w, height: h)
+        case let .resize(left, right, top, bottom):
+            var x0 = start.minX, y0 = start.minY, x1 = start.maxX, y1 = start.maxY
+            if left { x0 = min(x1 - minSize, max(0, x0 + dx)) }
+            if right { x1 = max(x0 + minSize, min(1, x1 + dx)) }
+            if top { y0 = min(y1 - minSize, max(0, y0 + dy)) }
+            if bottom { y1 = max(y0 + minSize, min(1, y1 + dy)) }
+            if let ratio = lockedRatio {
+                // Keep the chosen shape: follow the width, adjust the height from the fixed corner.
+                var w = x1 - x0, h = w / ratio
+                let room = top ? y1 : 1 - y0
+                if h > room { h = room; w = h * ratio }
+                if left { x0 = x1 - w } else { x1 = x0 + w }
+                if top { y0 = y1 - h } else { y1 = y0 + h }
+            }
+            crop = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        }
     }
 
     // MARK: Pages
