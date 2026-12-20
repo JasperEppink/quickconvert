@@ -96,6 +96,10 @@ APPEX="$APP/Contents/PlugIns/QuickConvertFinder.appex"
 mkdir -p "$APPEX/Contents/MacOS"
 cp "$MAC/build/QuickConvertFinder" "$APPEX/Contents/MacOS/QuickConvertFinder"
 cp "$MAC/Extension/Info.plist" "$APPEX/Contents/Info.plist"
+# The Finder extension has the app's version and build number.
+for KEY in CFBundleShortVersionString CFBundleVersion; do
+    /usr/libexec/PlistBuddy -c "Set :$KEY $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$APP/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
+done
 for LPROJ in "$MAC"/Localization/*.lproj; do
     mkdir -p "$APPEX/Contents/Resources/$(basename "$LPROJ")"
     cp "$LPROJ/Localizable.strings" "$APPEX/Contents/Resources/$(basename "$LPROJ")/"
