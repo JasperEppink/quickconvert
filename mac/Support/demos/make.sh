@@ -51,7 +51,7 @@ snapshot() {
     QC_SNAPSHOT_CLEAR=1 "$APP/QuickConvert" --snapshot "$DIR/shots" "$1" -AppleLanguages "(en)" -AppleLocale en_US >/dev/null 2>&1
 }
 STEPS="light; home; shot:home; shelf:$PHOTO|none|shelf; shelf:$PHOTO|image.email|shelf-hot; shelf:$PHOTO|open|shelf-more"
-for p in 00 10 20 30 40 50 60 70 80 90 99; do STEPS+="; toast:toast-busy-$p|Shrink for Email|sunset.jpg|0.$p"; done
+for p in 00 10 20 30 40 50 60 70 80 90 99; do STEPS+="; toast:toast-busy-$p|Shrink JPG|sunset.jpg|0.$p"; done
 STEPS+="; open:$PHOTO; shot:convert; tab:2; shot:crop; set:ratio=16:9; shot:crop-wide; run; shot:crop-done"
 STEPS+="; open:$FILES/scan.pdf; shot:pages; set:pdfMode=2; shot:split; set:cuts=3; shot:split-1; set:cuts=3,5; shot:split-2; run; shot:split-done"
 snapshot "$STEPS"
@@ -72,7 +72,7 @@ STEPS="light; toast:toast-done|$(done_with sunset.jpg "sunset (small).jpg")"
 "$APP/qc" shrink "$FILES/holiday.mov" --preset email >/dev/null
 STEPS+="; toast:toast-heic-done|$(done_with IMG_2041.heic IMG_2041.jpg); toast:toast-mov-done|$(done_with holiday.mov "holiday (small).mp4")"
 for p in 00 10 20 30 40 50 60 70 80 90 99; do
-    STEPS+="; toast:toast-heic-busy-$p|Convert to JPG|IMG_2041.heic|0.$p; toast:toast-mov-busy-$p|Shrink for Email|holiday.mov|0.$p"
+    STEPS+="; toast:toast-heic-busy-$p|Convert to JPG|IMG_2041.heic|0.$p; toast:toast-mov-busy-$p|Shrink MOV|holiday.mov|0.$p"
 done
 for f in "heic IMG_2041.heic image.jpg image.email image.png" "mov holiday.mov video.email" "pdf scan.pdf pdf.email pdf.split"; do
     read -r name file actions <<<"$f"

@@ -101,7 +101,7 @@ enum Snapshots {
                         : .done(title: parts[1], detail: parts[2], outputs: [])
                     render(ToastPreview(), name: parts[0], outDir: outDir, appearance: appearance)
                 case "toast":
-                    Toast.shared.content = .busy(title: L("Shrink for Email"), detail: "IMG_2041.HEIC", progress: 0.42)
+                    Toast.shared.content = .busy(title: L("Shrink \("HEIC")"), detail: "IMG_2041.HEIC", progress: 0.42)
                     render(ToastPreview(), name: "toast-busy", outDir: outDir, appearance: appearance)
                     Toast.shared.content = .done(title: L("\("IMG_2041 (small).jpg") is done"), detail: "820 kB · −75%", outputs: [])
                     render(ToastPreview(), name: "toast-done", outDir: outDir, appearance: appearance)

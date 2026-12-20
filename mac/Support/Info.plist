@@ -118,7 +118,7 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>QuickConvert: Shrink for Email</string>
+				<string>QuickConvert: Shrink Image</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>imageForEmail</string>
@@ -237,7 +237,7 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>QuickConvert: Shrink Video for Email</string>
+				<string>QuickConvert: Shrink Video</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>videoForEmail</string>

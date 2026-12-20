@@ -204,7 +204,7 @@ struct ShelfContent: View {
             .padding(.horizontal, 2)
             .padding(.bottom, 4)
             ForEach((shelf.kind?.quickActions ?? []).filter { !$0.usable(for: shelf.urls).isEmpty }) { action in
-                Target(shelf: shelf, id: action.id, symbol: action.symbol, title: action.title)
+                Target(shelf: shelf, id: action.id, symbol: action.symbol, title: action.title(for: shelf.urls))
             }
             Target(shelf: shelf, id: "open", symbol: "slider.horizontal.3", title: L("More options…"))
         }

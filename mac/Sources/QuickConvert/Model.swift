@@ -494,19 +494,19 @@ final class AppModel {
             openForCutting(urls)
             return
         }
-        let toast = Toast.shared
+        let toast = Toast.shared, title = action.title(for: urls)
         let known = urls.filter { Kind.of($0) != nil }
         guard !known.isEmpty else {
-            toast.show(.failed(title: action.title, detail: L("QuickConvert doesn't know this kind of file.")))
+            toast.show(.failed(title: title, detail: L("QuickConvert doesn't know this kind of file.")))
             return
         }
         let urls = action.usable(for: known)
         guard !urls.isEmpty else {
-            toast.show(.failed(title: action.title, detail: L("The file already has that format.")))
+            toast.show(.failed(title: title, detail: L("The file already has that format.")))
             return
         }
         let name = urls.count == 1 ? urls[0].lastPathComponent : L("\(urls.count) files")
-        toast.show(.busy(title: action.title, detail: name, progress: 0))
+        toast.show(.busy(title: title, detail: name, progress: 0))
         let args = action.command + urls.map(\.path) + action.flags
         let destination = location == .ask ? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first : nil
         start(args, originals: urls, destination: destination, quick: true) { [weak self] phase, lock in
@@ -521,18 +521,18 @@ final class AppModel {
             }
             switch phase {
             case .done(let r):
-                let title = r.outputs.count == 1 ? r.outputs[0].lastPathComponent : L("\(r.outputs.count) files")
+                let made = r.outputs.count == 1 ? r.outputs[0].lastPathComponent : L("\(r.outputs.count) files")
                 let change = percentChange(r.bytesAfter, from: r.bytesBefore)
                 let detail = action.command == ["extract"]
                     ? L("\(formatBytes(r.bytesAfter)) extracted") : "\(formatBytes(r.bytesAfter)) · \(change.text)"
-                toast.show(.done(title: L("\(title) is done"), detail: detail, outputs: r.outputs))
+                toast.show(.done(title: L("\(made) is done"), detail: detail, outputs: r.outputs))
             case .failed(let message):
-                toast.show(.failed(title: action.title, detail: message))
+                toast.show(.failed(title: title, detail: message))
             default:
                 toast.hide()
             }
         } progress: { p in
-            toast.show(.busy(title: action.title, detail: name, progress: p))
+            toast.show(.busy(title: title, detail: name, progress: p))
         }
     }
 

@@ -107,7 +107,7 @@ enum How {
     static let photo = spot(0)
     static let more = 3.15, click = 7.25 // when the second and third way start
     static let shelfAt = CGPoint(x: size.width - 244 + 30, y: 150)
-    static let shrink = CGPoint(x: shelfAt.x + 100, y: shelfAt.y + 66), options = CGPoint(x: shelfAt.x + 100, y: shelfAt.y + 166)
+    static let shrink = CGPoint(x: shelfAt.x + 172, y: shelfAt.y + 66), options = CGPoint(x: shelfAt.x + 172, y: shelfAt.y + 166)
     /// Both drags: picked up at `grab`, over the target at `over`, let go at `drop`.
     static let drags: [(grab: Double, over: Double, drop: Double, hot: String)] = [(0.4, 1.25, 1.5, "shelf-hot"), (more + 0.5, more + 1.3, more + 1.55, "shelf-more")]
     static let clicks = [2.1, 2.55, 3.05].map { more + $0 } + [0.45, 1.0, 1.5, 1.95, 2.55, 3.05, 3.55, 4.1].map { click + $0 }
