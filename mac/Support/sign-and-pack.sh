@@ -21,8 +21,8 @@ APPEX="$APP/Contents/PlugIns/QuickConvertFinder.appex"
 # - QC_DEVELOPER_ID, a "Developer ID Application" certificate (paid Apple account):
 #   then the app opens on every Mac.
 # - the local certificate "QuickConvert Local Signing" when this Mac has one: macOS
-#   then recognises every new build as the same app, so permissions such as Full
-#   Disk Access stay granted after an update. Only for this Mac.
+#   then recognises every new build as the same app, so permissions such as access
+#   to folders stay granted after an update. Only for this Mac.
 # - ad hoc: works too, but macOS forgets those permissions with each build.
 # Always with the hardened runtime, so no other program can put its code into QuickConvert
 # and use its access to files.

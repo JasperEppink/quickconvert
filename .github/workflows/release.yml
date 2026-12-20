@@ -174,7 +174,7 @@ jobs:
           fi
           printf '%s\n' "$SPARKLE_KEY" | mac/Support/sign-and-pack.sh --release
       - name: Signed like the versions before
-        # With another certificate, macOS asks everyone for Full Disk Access again. This is
+        # With another certificate, macOS asks everyone for folder access again. This is
         # the fingerprint of "QuickConvert Local Signing", as in every app handed out so far:
         # codesign -d -r- /Applications/QuickConvert.app
         run: >

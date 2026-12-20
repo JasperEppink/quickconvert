@@ -88,7 +88,7 @@ private struct SettingsMenu: View {
             Picker("Save results", selection: Binding(get: { model.location }, set: { model.location = $0 })) {
                 ForEach(OutputLocation.allCases) { Text($0.title).tag($0) }
             }
-            Button(DiskAccess.granted ? L("Access to files ✓") : L("Access to files…")) {
+            Button(L("Access to files…")) {
                 PanelController.shared.hide()
                 Welcome.shared.show()
             }

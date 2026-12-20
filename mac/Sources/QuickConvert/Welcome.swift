@@ -2,27 +2,16 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// "Volledige schijftoegang": lets QuickConvert (and the qc, ffmpeg and sips it
-/// starts) read and write anywhere, including Desktop, Documents, Downloads,
-/// iCloud Drive and external disks, without macOS asking per folder. Only the
-/// user can switch it on, in System Settings.
-enum DiskAccess {
-    /// A file only readable with full disk access; reading it never shows a prompt.
-    private static let probe = NSString(string: "~/Library/Application Support/com.apple.TCC/TCC.db").expandingTildeInPath
-
-    static var granted: Bool {
-        FileHandle(forReadingAtPath: probe) != nil
-    }
-
+/// Access to files goes per folder: the first time QuickConvert (or the qc, ffmpeg
+/// and sips it starts) works in Desktop, Documents, Downloads, iCloud Drive or on
+/// another disk, macOS asks once (Info.plist says why). No Full Disk Access: since
+/// macOS 27.3 Apple discourages it, and there's no reliable way to check for it.
+enum FolderAccess {
+    /// Privacy & Security, where Files & Folders is: for a folder once refused.
     static func openSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
             NSWorkspace.shared.open(url)
         }
-    }
-
-    /// For dragging the app into the list, if it isn't there yet.
-    static func revealApp() {
-        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
 }
 
@@ -32,9 +21,6 @@ enum DiskAccess {
 final class Welcome {
     static let shared = Welcome()
 
-    var hasAccess = DiskAccess.granted {
-        didSet { if hasAccess != oldValue { fitWindow() } }
-    }
     var finderMenu = FinderMenu.isEnabled
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var host: NSHostingView<AnyView>?
@@ -43,7 +29,7 @@ final class Welcome {
     private static let seenKey = "welcomeSeen"
 
     func showOnFirstLaunch() {
-        if !UserDefaults.standard.bool(forKey: Self.seenKey) || !DiskAccess.granted && !UserDefaults.standard.bool(forKey: "accessSkipped") {
+        if !UserDefaults.standard.bool(forKey: Self.seenKey) {
             show(activate: false)
         }
     }
@@ -51,7 +37,6 @@ final class Welcome {
     /// `activate`: bring the app forward (when asked for from the menu). At launch the
     /// window just appears, without taking the keyboard from what you're doing.
     func show(activate: Bool = true) {
-        hasAccess = DiskAccess.granted
         let window = self.window ?? makeWindow()
         self.window = window
         fitWindow()
@@ -62,30 +47,20 @@ final class Welcome {
         } else {
             window.orderFrontRegardless()
         }
-        // Notice when access is switched on in System Settings.
+        // Notice when the Finder menu is switched on in System Settings.
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.finderMenu = FinderMenu.isEnabled
-                let now = DiskAccess.granted
-                if now != self.hasAccess {
-                    self.hasAccess = now
-                    // Switched on in System Settings: come back to show the green tick.
-                    if now { self.bringForward() }
-                }
             }
         }
     }
 
-    private func bringForward() {
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-    }
-
-    func done(skippedAccess: Bool = false) {
+    func done() {
         UserDefaults.standard.set(true, forKey: Self.seenKey)
-        if skippedAccess { UserDefaults.standard.set(true, forKey: "accessSkipped") }
+        // Left by older versions, when Full Disk Access could be skipped.
+        UserDefaults.standard.removeObject(forKey: "accessSkipped")
         timer?.invalidate()
         timer = nil
         window?.orderOut(nil)
@@ -145,7 +120,7 @@ struct WelcomeView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            AccessCard(welcome: welcome)
+            AccessCard()
 
             LocationChoice(model: AppModel.shared)
 
@@ -155,17 +130,7 @@ struct WelcomeView: View {
                 FinderMenuRow(welcome: welcome)
             }
 
-            if welcome.hasAccess {
-                PrimaryButton(title: L("Get started"), enabled: true) { welcome.done() }
-            } else {
-                HStack {
-                    SmallButton(title: L("Later")) { welcome.done(skippedAccess: true) }
-                    Spacer()
-                    Text("You'll find this later under the gear.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.tertiaryText)
-                }
-            }
+            PrimaryButton(title: L("Get started"), enabled: true) { welcome.done() }
         }
         .padding(.horizontal, 28)
         .padding(.top, 30) // room for the window's close button
@@ -209,53 +174,33 @@ private struct HowRow: View {
     }
 }
 
+/// What to expect from macOS the first time QuickConvert works in a folder.
 private struct AccessCard: View {
-    let welcome: Welcome
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: welcome.hasAccess ? "checkmark.shield.fill" : "lock.shield")
-                    .font(.system(size: 20))
-                    .foregroundStyle(welcome.hasAccess ? Color.good : Color.accentColor)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Access to all your files").font(.system(size: 13.5, weight: .semibold))
-                    Text(welcome.hasAccess ? L("All set: QuickConvert can read and save anywhere.")
-                                           : L("So QuickConvert can read and save anywhere, without macOS asking for permission every time."))
-                        .font(.system(size: 12))
-                        .foregroundStyle(welcome.hasAccess ? Color.good : Color.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            if !welcome.hasAccess {
-                VStack(alignment: .leading, spacing: 5) {
-                    Step(n: 1, text: L("Click Open System Settings."))
-                    Step(n: 2, text: L("Turn on QuickConvert under Full Disk Access."))
-                    Step(n: 3, text: L("Not in the list? Drag the app from Finder into it."))
-                    Step(n: 4, text: L("Does macOS ask to reopen QuickConvert? Do that."))
-                }
-                .padding(.leading, 2)
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 20))
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your files, your say").font(.system(size: 13.5, weight: .semibold))
+                Text("The first time QuickConvert works in a folder like Desktop, Documents or Downloads, macOS asks if that's OK. Click Allow: it asks once per folder.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    Button {
-                        DiskAccess.openSettings()
-                    } label: {
-                        Text("Open System Settings")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .background(Capsule().fill(Color.accentColor))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    SmallButton(title: L("Show app in Finder"), symbol: "folder") { DiskAccess.revealApp() }
+                    Text("Clicked Don't Allow? Turn it on under Files & Folders.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.tertiaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    SmallButton(title: L("Settings…")) { FolderAccess.openSettings() }
                 }
+                .padding(.top, 2)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(16, selected: false)
-        .animation(.easeOut(duration: 0.2), value: welcome.hasAccess)
     }
 }
 
@@ -296,21 +241,5 @@ private struct LocationChoice: View {
                 .foregroundStyle(Color.tertiaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct Step: View {
-    let n: Int
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: "\(n)")
-                .font(.system(size: 10.5, weight: .bold))
-                .foregroundStyle(Color.secondaryText)
-                .frame(width: 16, height: 16)
-                .background(Circle().fill(Color.fill2))
-            Text(text).font(.system(size: 12))
-        }
     }
 }

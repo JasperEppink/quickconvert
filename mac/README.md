@@ -26,7 +26,7 @@ signs everything.
 | `System.swift` | shortcut, Finder selection, open at login, Finder services, About |
 | `Previews.swift` | thumbnails, waveforms, video frames, PDF pages (through macOS itself) |
 | `Placement.swift` | where results go; estimated size beforehand |
-| `Welcome.swift` | the welcome screen: Full Disk Access, where results go |
+| `Welcome.swift` | the welcome screen: how folder access works, where results go |
 | `Updates.swift` | automatic updates with Sparkle (only in a build with `QC_UPDATE_FEED`) |
 | `Diagnostics.swift` | the macOS log (subsystem `nl.quickconvert.app`) |
 | `Snapshots.swift` | `--snapshot`: screens to PNG files, for checking |

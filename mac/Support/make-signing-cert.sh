@@ -1,7 +1,7 @@
 #!/bin/bash
 # Creates "QuickConvert Local Signing": a self-signed certificate, only for signing
 # code, in your login keychain. build.sh signs with it, so macOS recognises each new
-# build as the same app and keeps permissions (Full Disk Access) after updates.
+# build as the same app and keeps permissions (access to folders) after updates.
 #
 # Run once per Mac. The first build afterwards asks for your password: choose
 # "Always Allow". This script sends it nowhere; the maintainer's one is also on GitHub, to sign

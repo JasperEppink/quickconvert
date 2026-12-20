@@ -37,6 +37,19 @@
 	<string>Convert, shrink, crop, merge and extract files. Free software (GPL-3.0).</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>QuickConvert reads which files you selected in Finder when you press ⌥Space.</string>
+	<!-- Shown once per folder when QuickConvert first works there (macOS's Files & Folders). -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>QuickConvert only opens the files you give it, and saves the results where you chose.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>QuickConvert only opens the files you give it, and saves the results where you chose.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>QuickConvert only opens the files you give it, and saves the results where you chose.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>QuickConvert only opens the files you give it, and saves the results where you chose.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>QuickConvert only opens the files you give it, and saves the results where you chose.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>QuickConvert only opens the files you give it, and saves the results where you chose.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
