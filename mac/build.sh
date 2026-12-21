@@ -3,8 +3,9 @@
 # puts them together in mac/build/QuickConvert.app.
 #
 #   ./build.sh            build
-#   ./build.sh --install  build and copy to ~/Applications (so Finder's
-#                         right-click actions and "start at login" work)
+#   ./build.sh --install  build and put it in place of the installed app: /Applications if
+#                         it's there, else ~/Applications (so Finder's right-click
+#                         actions and "start at login" work)
 #   ./build.sh --release  build a DMG to hand out: build/QuickConvert-<version>.dmg.
 #                         Refuses an ffmpeg with GPL parts (make one with
 #                         Support/build-ffmpeg.sh). With QC_DEVELOPER_ID set to a
@@ -164,14 +165,21 @@ if [ "$MODE" = "--release" ]; then PACK=(--release); fi
 "$MAC/Support/sign-and-pack.sh" ${PACK[@]+"${PACK[@]}"}
 
 if [ "$MODE" = "--install" ]; then
-    echo "▸ Installing in ~/Applications"
-    mkdir -p "$HOME/Applications"
+    # One copy only: replace the one that's there (a release from the DMG is in /Applications),
+    # so the Finder menu, start at login, updates and folder access all belong to that one.
+    DEST="$HOME/Applications"
+    [ -d /Applications/QuickConvert.app ] && DEST=/Applications
+    echo "▸ Installing in $DEST"
+    mkdir -p "$DEST"
     pkill -x QuickConvert 2>/dev/null || true
-    rm -rf "$HOME/Applications/QuickConvert.app"
-    cp -R "$APP" "$HOME/Applications/"
-    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/QuickConvert.app"
+    rm -rf "$DEST/QuickConvert.app"
+    cp -R "$APP" "$DEST/"
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST/QuickConvert.app"
     /System/Library/CoreServices/pbs -update
-    echo "✓ $HOME/Applications/QuickConvert.app"
+    echo "✓ $DEST/QuickConvert.app"
+    if [ "$DEST" = /Applications ] && [ -d "$HOME/Applications/QuickConvert.app" ]; then
+        echo "! There's a second copy in ~/Applications: move it to the Trash, or macOS mixes the two up." >&2
+    fi
 elif [ "$MODE" != "--release" ]; then
     echo "✓ $APP"
 fi
