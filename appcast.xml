@@ -3,13 +3,13 @@
     <channel>
         <title>QuickConvert</title>
         <item>
-            <title>0.2.0</title>
-            <pubDate>Sun, 20 Dec 2026 10:20:11 +0000</pubDate>
-            <sparkle:version>24</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <title>0.2.1</title>
+            <pubDate>Mon, 21 Dec 2026 15:00:29 +0000</pubDate>
+            <sparkle:version>28</sparkle:version>
+            <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/JasperEppink/quickconvert/releases/latest/download/QuickConvert.dmg" length="22550997" type="application/octet-stream" sparkle:edSignature="UIoBdQxkypZhu9L5N42ltLPClximN/RtsoQW7k7i/XoIEXIJsJImzQK4kNc0GFySCGmXOfeCEg24HYFZMrN/Aw=="/>
+            <enclosure url="https://github.com/JasperEppink/quickconvert/releases/latest/download/QuickConvert.dmg" length="22432336" type="application/octet-stream" sparkle:edSignature="xLNzwsk9jYflTSsYqXcVl9VgF7tK4zdEkr3QCVG7CK98HIuXrJpqmhk1yHg9cuQPl2hkxspobS8rIa0LmMurDA=="/>
         </item>
     </channel>
 </rss>
