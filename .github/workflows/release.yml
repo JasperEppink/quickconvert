@@ -108,8 +108,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: mac/Support/check-sources.py mac/build/QuickConvert.app
       - name: Pack the app
-        # As a tar: an artifact on its own loses links and which files are programs.
-        run: tar -cf "$RUNNER_TEMP/app.tar" -C mac/build QuickConvert.app
+        # As a tar: an artifact on its own loses links and which files are programs. With the
+        # DMG window that build.sh made: the signing job only puts the signed app in it.
+        run: tar -cf "$RUNNER_TEMP/app.tar" -C mac/build QuickConvert.app dmg-template.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app

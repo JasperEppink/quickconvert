@@ -87,14 +87,28 @@ if [ "$MODE" = "--release" ]; then
     fi
     VERSION="$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")"
     DMG="$MAC/build/QuickConvert-$VERSION.dmg"
-    STAGE="$MAC/build/dmg"
     echo "▸ DMG"
-    rm -rf "$STAGE" "$DMG"
-    mkdir -p "$STAGE"
-    cp -R "$APP" "$STAGE/"
-    ln -s /Applications "$STAGE/Applications"
-    hdiutil create -quiet -volname "QuickConvert" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
-    rm -rf "$STAGE"
+    # build.sh made the window (app, arrow, Applications) as build/dmg-template.dmg, with the
+    # unsigned app in it. Here only the signed app goes in, with macOS's own tools.
+    TEMPLATE="$MAC/build/dmg-template.dmg"
+    if [ ! -f "$TEMPLATE" ]; then
+        echo "✗ No $TEMPLATE: build.sh --release or --release-unsigned makes it" >&2
+        exit 1
+    fi
+    RW="$MAC/build/dmg-rw.dmg"
+    MOUNT="$(mktemp -d)"
+    rm -f "$DMG" "$RW"
+    hdiutil convert -quiet "$TEMPLATE" -format UDRW -o "$RW"
+    hdiutil attach -quiet -nobrowse -noautoopen -noverify -mountpoint "$MOUNT" "$RW"
+    rm -rf "$MOUNT/QuickConvert.app"
+    ditto "$APP" "$MOUNT/QuickConvert.app"
+    # ditto doesn't always stop at a full disk: check that everything arrived, signed.
+    codesign --verify --deep --strict "$MOUNT/QuickConvert.app"
+    rm -rf "$MOUNT/.fseventsd"
+    hdiutil detach -quiet "$MOUNT"
+    hdiutil convert -quiet "$RW" -format UDZO -o "$DMG"
+    rm -f "$RW"
+    rmdir "$MOUNT"
     if [ -n "${QC_DEVELOPER_ID:-}" ]; then
         codesign --force --sign "$IDENTITY" --timestamp "$DMG"
         if [ -n "${QC_NOTARY_PROFILE:-}" ]; then
