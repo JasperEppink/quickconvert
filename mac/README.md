@@ -39,6 +39,7 @@ signs everything.
 | `Support/demos/` | the animations in the main README and the videos for posts, made from the app's own screens by `make.sh` |
 | `Support/make-signing-cert.sh` | a local signing certificate, so macOS keeps permissions across builds |
 | `Support/sign-and-pack.sh` | the last part of `build.sh`: signing, the DMG and the update feed |
+| `Support/dmg-settings.py`, `make-dmg-background.swift`, `dmg-requirements.txt` | the DMG window (app, arrow, Applications), laid out by dmgbuild in `build.sh` |
 | `Support/import-certificate.sh` | the signing certificate on GitHub's machines |
 | `Support/check-sources.py`, `check-feed.py` | checks before a release, see ../RELEASE.md |
 | `Support/App.entitlements` | what the app needs under the hardened runtime: asking Finder what's selected |

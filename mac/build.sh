@@ -137,6 +137,24 @@ fi
 echo "▸ Licenses"
 python3 "$MAC/Support/make-notices.py" "$APP" "$ROOT/core" "$FFMPEG"
 
+if [ "$MODE" = "--release" ] || [ "$MODE" = "--release-unsigned" ]; then
+    # The DMG window: the app, an arrow and Applications, laid out by dmgbuild (pinned with
+    # hashes). Here, and not where the keys are: sign-and-pack.sh only puts the signed app in.
+    echo "▸ DMG window"
+    VENV="$MAC/build/dmgbuild"
+    if [ ! -x "$VENV/bin/dmgbuild" ]; then
+        python3 -m venv "$VENV"
+        "$VENV/bin/pip" install --quiet --require-hashes --no-deps --only-binary=:all: \
+            -r "$MAC/Support/dmg-requirements.txt"
+    fi
+    swift "$MAC/Support/make-dmg-background.swift" "$MAC/build/dmg-background"
+    # Room for the signatures that come later.
+    SIZE="$(( $(du -sm "$APP" | cut -f1) + 40 ))M"
+    rm -f "$MAC/build/dmg-template.dmg"
+    "$VENV/bin/dmgbuild" -s "$MAC/Support/dmg-settings.py" -D app="$APP" -D size="$SIZE" \
+        -D background="$MAC/build/dmg-background/background.png" QuickConvert "$MAC/build/dmg-template.dmg"
+fi
+
 if [ "$MODE" = "--release-unsigned" ]; then
     echo "✓ $APP (not signed yet)"
     exit 0
