@@ -38,8 +38,8 @@ overwritten.
    Apple (that needs a paid developer account). Click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to
    QuickConvert. Confirm, and it opens. You only need to do this once.
-4. QuickConvert appears as ⇄ in the menu bar. The welcome screen helps you give it access to
-   your files.
+4. QuickConvert appears as ⇄ in the menu bar. The first time it works in a folder like
+   Desktop, Documents or Downloads, macOS asks if that's OK: click **Allow**, once per folder.
 
 QuickConvert keeps itself up to date (it asks you first). To remove it, quit it under the
 gear and move it to the Trash.

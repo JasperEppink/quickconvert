@@ -2,4 +2,10 @@
 
 "NSHumanReadableCopyright" = "Omzetten, verkleinen, bijsnijden, samenvoegen en uitpakken. Vrije software (GPL-3.0).";
 "NSAppleEventsUsageDescription" = "QuickConvert leest welke bestanden je in Finder hebt geselecteerd als je op ⌥Space drukt.";
+"NSDesktopFolderUsageDescription" = "QuickConvert opent alleen de bestanden die je het geeft, en bewaart het resultaat waar jij koos.";
+"NSDocumentsFolderUsageDescription" = "QuickConvert opent alleen de bestanden die je het geeft, en bewaart het resultaat waar jij koos.";
+"NSDownloadsFolderUsageDescription" = "QuickConvert opent alleen de bestanden die je het geeft, en bewaart het resultaat waar jij koos.";
+"NSRemovableVolumesUsageDescription" = "QuickConvert opent alleen de bestanden die je het geeft, en bewaart het resultaat waar jij koos.";
+"NSNetworkVolumesUsageDescription" = "QuickConvert opent alleen de bestanden die je het geeft, en bewaart het resultaat waar jij koos.";
+"NSFileProviderDomainUsageDescription" = "QuickConvert opent alleen de bestanden die je het geeft, en bewaart het resultaat waar jij koos.";
 "File" = "Bestand";

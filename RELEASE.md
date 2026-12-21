@@ -42,7 +42,7 @@ fix it, and tag again. If only *Update feed* failed: *Actions â†’ Update feed â†
 
 Keep the update key and the certificate (with its password) in your password manager. Lose
 the update key and no update reaches existing users; another certificate makes macOS ask
-everyone for Full Disk Access again.
+everyone again for access to their folders.
 
 ## When lame, mpg123 or ffmpeg changes version
 

@@ -32,8 +32,8 @@ mac/build.sh --install             # builds everything into ~/Applications/Quick
 
 `build.sh` builds the engine and the app, and copies ffmpeg with its libraries into the app,
 so it also works on a Mac without Homebrew. In `~/Applications`, Finder finds its actions.
-macOS forgets Full Disk Access with every new build unless the app keeps the same
-signature: `make-signing-cert.sh` makes a local certificate for that, which `build.sh` then
+macOS forgets which folders the app may use with every new build unless the app keeps the
+same signature: `make-signing-cert.sh` makes a local certificate for that, which `build.sh` then
 uses.
 
 ### How it's made

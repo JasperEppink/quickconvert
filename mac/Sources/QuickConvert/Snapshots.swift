@@ -91,8 +91,6 @@ enum Snapshots {
                     #if canImport(Sparkle)
                     print("updates: \(await Updates.downloadForTest())")
                     #endif
-                case "access":
-                    Welcome.shared.hasAccess = arg == "yes"
                 case "toast" where !arg.isEmpty:
                     let parts = arg.components(separatedBy: "|")
                     guard parts.count > 2 else { continue }
