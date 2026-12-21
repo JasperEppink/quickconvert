@@ -20,7 +20,7 @@ body:
     attributes:
       label: QuickConvert version
       description: Under the gear → About QuickConvert.
-      placeholder: "0.2.0 (24)"
+      placeholder: "0.2.1 (28)"
     validations:
       required: true
   - type: input
