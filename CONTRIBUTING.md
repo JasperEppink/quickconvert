@@ -27,11 +27,13 @@ A full Xcode isn't needed.
 
 ```bash
 mac/Support/make-signing-cert.sh   # once per Mac
-mac/build.sh --install             # builds everything into ~/Applications/QuickConvert.app
+mac/build.sh --install             # builds everything, in place of the installed QuickConvert
 ```
 
 `build.sh` builds the engine and the app, and copies ffmpeg with its libraries into the app,
-so it also works on a Mac without Homebrew. In `~/Applications`, Finder finds its actions.
+so it also works on a Mac without Homebrew. `--install` replaces the QuickConvert you have
+(in `/Applications`, or else `~/Applications`), so there is only ever one copy: Finder's
+actions, start at login and folder access then all belong to it.
 macOS forgets which folders the app may use with every new build unless the app keeps the
 same signature: `make-signing-cert.sh` makes a local certificate for that, which `build.sh` then
 uses.

@@ -5,7 +5,7 @@ A menu bar app in Swift/SwiftUI. It does nothing with files itself: it runs the 
 
 ```bash
 ./build.sh            # → build/QuickConvert.app
-./build.sh --install  # and puts it in ~/Applications (needed for the Finder actions)
+./build.sh --install  # and puts it in place of the installed app (/Applications, else ~/Applications)
 ./build.sh --release  # a DMG to hand out, see ../RELEASE.md
 ```
 
